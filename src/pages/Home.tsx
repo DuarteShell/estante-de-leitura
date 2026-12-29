@@ -1,4 +1,4 @@
-import { possession } from '../lib/shelfEvents';
+import { isArchived, possession } from '../lib/shelfEvents';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HangingPlant } from '../components/Decor';
@@ -84,7 +84,7 @@ function NextReads() {
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [limit, setLimit] = useState(50);
-  const available = books.filter((b) => b.status !== 'lendo' && b.status !== 'lido');
+  const available = books.filter((b) => !isArchived(b) && b.status !== 'lendo' && b.status !== 'lido');
   const queued = available
     .filter((b) => b.queued_at)
     .sort((a, b) => Date.parse(a.queued_at!) - Date.parse(b.queued_at!));
@@ -213,11 +213,11 @@ export default function Home() {
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
   const s = useMemo(() => yearStats(year, books, readings), [year, books, readings]);
-  const reading = books.filter((b) => b.status === 'lendo');
+  const reading = books.filter((b) => !isArchived(b) && b.status === 'lendo');
   const totals = useMemo(() => {
     const result = { na_estante: 0, read: 0, desejo: 0, sem_posse: 0, vendido: 0, doado: 0 };
     for (const book of books) {
-      result[possession(book)]++;
+      result[isArchived(book) ? book.exit_reason : possession(book)]++;
       if (book.status === 'lido') result.read++;
     }
     return result;
@@ -369,7 +369,7 @@ export default function Home() {
               )}
             </div>
 
-            <NextReads />
+            {totals.vendido + totals.doado < books.length && <NextReads />}
 
             {(picks.length > 0 || insights.openSeries.length > 0) && (
               <section className={`card insights-grid${picks.length > 0 && insights.openSeries.length > 0 ? ' two' : ''}`}>

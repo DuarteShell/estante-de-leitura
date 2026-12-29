@@ -1,4 +1,4 @@
-import type { Book, Reading, LibraryData, ShelfEvent, ShelfEventType } from './types';
+import type { Book, BookExitReason, Reading, LibraryData, ShelfEvent, ShelfEventType } from './types';
 import type { Period } from './stats';
 
 export const eventLabels: Record<ShelfEventType, string> = {
@@ -11,6 +11,11 @@ export const eventLabels: Record<ShelfEventType, string> = {
   donated: 'Doado',
   removed: 'Outra saída'
 };
+
+// Só a saída atual conta. Ao adquirir o livro de novo, ele volta à estante ativa.
+export function isArchived(b: Book): b is Book & { exit_reason: BookExitReason; owned: false } {
+  return !b.owned && (b.exit_reason === 'vendido' || b.exit_reason === 'doado');
+}
 
 export function possession(b: Book) {
   if (b.status === 'desejo') return 'desejo';

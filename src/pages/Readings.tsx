@@ -1,3 +1,4 @@
+import { isArchived } from '../lib/shelfEvents';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Vine } from '../components/Decor';
@@ -41,7 +42,7 @@ export default function Readings() {
   const list = readings
     .filter((r) => readingYear(r) === year && (fmt === 'todos' || r.format === fmt))
     .map((r) => ({ r, b: byId.get(r.book_id)! }))
-    .filter((x) => x.b)
+    .filter(({ b, r }) => b && (r.status !== 'lendo' || !isArchived(b)))
     .sort((a, b) => {
       const order = (s: string) => (s === 'lendo' ? 0 : 1);
       if (order(a.r.status) !== order(b.r.status)) return order(a.r.status) - order(b.r.status);

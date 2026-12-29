@@ -1,3 +1,4 @@
+import { isArchived } from './shelfEvents';
 import type { Book, Reading, ReadingFormat } from './types';
 import { norm, readingYear, seriesKey, seriesTotal } from './util';
 
@@ -166,7 +167,8 @@ interface SagaRank {
   lastRead: string;
 }
 
-export function shelfInsights(books: Book[], readings: Reading[], now = new Date()): ShelfInsights {
+export function shelfInsights(catalog: Book[], readings: Reading[], now = new Date()): ShelfInsights {
+  const books = catalog.filter((b) => !isArchived(b));
   const year = now.getFullYear();
   const byId = new Map(books.map((b) => [b.id, b]));
 

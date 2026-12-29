@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { test, beforeEach } from 'node:test';
 import { LocalBackend, LOCAL_USERNAME } from '../src/lib/backend';
-import { baseline, eventTimestamp, initialEntry, eventMonth, markPreviousExits, newEvent, normalizePossession, possession, restoreEvents, shelfStats } from '../src/lib/shelfEvents';
+import { isArchived, baseline, eventTimestamp, initialEntry, eventMonth, markPreviousExits, newEvent, normalizePossession, possession, restoreEvents, shelfStats } from '../src/lib/shelfEvents';
+import { shelfInsights, yearStats } from '../src/lib/stats';
 import type { Book, Reading } from '../src/lib/types';
 
 const book: Book = {
@@ -200,3 +201,23 @@ test('comparação usa o mesmo intervalo do ano anterior', () => {
   assert.equal(stats.counts.gift, 1);
   assert.equal(stats.flow, 0);
 });
+
+for (const reason of ['vendido', 'doado'] as const) {
+  test(`Livro ${reason} fica no histórico e sai das recomendações, desejos e sagas`, () => {
+    const first = { ...book, series: 'Saga', series_index: 1, series_total: 2 };
+    const archived: Book = { ...first, id: '2', series_index: 2, owned: false, exit_reason: reason, status: 'abandonado' };
+    const wish: Book = { ...archived, id: '3', series: null, status: 'desejo' };
+    const finished: Book = { ...archived, id: '4', series: null, status: 'lido', pages: 300 };
+    const catalog = [first, archived, wish, finished];
+    const history = [{ book_id: finished.id, status: 'lido', year: 2026, format: 'fisico' } as Reading];
+    const insights = shelfInsights(catalog, history);
+    assert.deepEqual(insights.suggestions, []);
+    assert.deepEqual(insights.wishSuggestions, []);
+    assert.equal(insights.openSeries[0].next, null);
+    assert.equal(yearStats(2026, catalog, history).pages, 300);
+    assert.equal(isArchived(archived), true);
+    const acquired = { ...archived, ...normalizePossession({ owned: true }) };
+    assert.equal(isArchived(acquired), false);
+    assert.equal(shelfInsights([first, acquired], []).openSeries[0].next?.id, acquired.id);
+  });
+}

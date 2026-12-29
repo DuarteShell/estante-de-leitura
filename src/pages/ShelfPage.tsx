@@ -1,4 +1,4 @@
-import { possession } from '../lib/shelfEvents';
+import { isArchived, possession } from '../lib/shelfEvents';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PottedPlant } from '../components/Decor';
@@ -73,7 +73,10 @@ export default function ShelfPage() {
     setOnlyOwnedState(v);
     pref.set('tenho', v ? '1' : '0');
   };
-  const [arranging, setArranging] = useState(false);
+  const archiveView = filter === 'vendido' || filter === 'doado';
+  const activeBooks = useMemo(() => books.filter((b) => !isArchived(b)), [books]);
+  const [arrangeMode, setArranging] = useState(false);
+  const arranging = arrangeMode && !archiveView;
   const [decorating, setDecorating] = useState(false);
 
   /* enfeites: mudam na tela na hora e são salvos no perfil logo depois */
@@ -103,7 +106,7 @@ export default function ShelfPage() {
   useEffect(() => {
     if (params.has('f') || params.has('legado')) return;
     const saved = pref.get('filtro');
-    if (saved && saved !== 'todos' && saved !== 'desejo' && FILTERS.some((f) => f.value === saved)) setParams({ f: saved }, { replace: true });
+    if (saved && saved !== 'todos' && saved !== 'desejo' && saved !== 'vendido' && saved !== 'doado' && FILTERS.some((f) => f.value === saved)) setParams({ f: saved }, { replace: true });
   }, [params, setParams]);
   const [sort, setSortState] = useState<Sort>(() => {
     try {
@@ -134,26 +137,31 @@ export default function ShelfPage() {
   /** livros com alguma leitura marcada com coração */
   const favIds = useMemo(() => new Set(readings.filter((r) => r.favorite).map((r) => r.book_id)), [readings]);
   const counts = useMemo(() => {
-    const c: Record<string, number> = { todos: books.length, favoritos: 0, sem_posse: 0, vendido: 0, doado: 0 };
+    const c: Record<string, number> = { todos: activeBooks.length, favoritos: 0, sem_posse: 0, vendido: 0, doado: 0 };
     books.forEach((b) => {
+      if (isArchived(b)) {
+        c[b.exit_reason]++;
+        return;
+      }
       c[b.status] = (c[b.status] ?? 0) + 1;
       if (favIds.has(b.id)) c.favoritos += 1;
       const group = possession(b);
       if (group !== 'na_estante' && group !== 'desejo') c[group]++;
     });
     return c;
-  }, [books, favIds]);
+  }, [activeBooks, books, favIds]);
 
   // desejos nunca são livros que eu tenho: o filtro não se aplica (e a preferência salva fica intacta)
-  const possessionFilter = filter === 'sem_posse' || filter === 'vendido' || filter === 'doado';
+  const possessionFilter = filter === 'sem_posse' || archiveView;
   const disableOwned = filter === 'desejo' || possessionFilter;
   const ownedOnly = onlyOwned && !disableOwned;
 
   const list = useMemo(() => {
     const nq = norm(q);
-    const out = books.filter(
+    const source = archiveView ? books.filter((b) => isArchived(b) && b.exit_reason === filter) : activeBooks;
+    const out = source.filter(
       (b) =>
-        (filter === 'todos' ||
+        (archiveView || filter === 'todos' ||
           (filter === 'favoritos'
             ? favIds.has(b.id)
             : possessionFilter ? possession(b) === filter : b.status === filter)) &&
@@ -179,11 +187,11 @@ export default function ShelfPage() {
     else out.sort((a, b) => b.created_at.localeCompare(a.created_at));
     // livros da mesma saga sempre juntos e em ordem (1, 2, 3…)
     return groupSeries(out);
-  }, [books, possessionFilter, filter, onlyLegacy, ownedOnly, q, sort, legacyIds, favIds, lastRead]);
+  }, [books, activeBooks, archiveView, possessionFilter, filter, onlyLegacy, ownedOnly, q, sort, legacyIds, favIds, lastRead]);
 
   /** solta o livro arrastado: recalcula a ordem de TODA a estante (mesmo com filtro ativo) */
   const onReorder = (dragId: string, target: DropTarget) => {
-    const all = groupSeries([...books].sort(manualOrder));
+    const all = groupSeries([...activeBooks].sort(manualOrder));
     const ids = all.map((b) => b.id);
     // arrastar um livro de saga leva a saga inteira (ela fica sempre junta)
     const blockOf = (id: string) => {
@@ -202,7 +210,7 @@ export default function ShelfPage() {
   const coverDrag = useDragReorder(arranging && view === 'capas', onReorder);
 
   const setFilter = (f: Filter) => {
-    if (f !== 'desejo') pref.set('filtro', f);
+    if (f !== 'desejo') pref.set('filtro', f === 'vendido' || f === 'doado' ? 'todos' : f);
     const p = new URLSearchParams();
     if (f !== 'todos') p.set('f', f);
     setParams(p, { replace: true });
@@ -226,7 +234,7 @@ export default function ShelfPage() {
     <div className="page">
       <header className="page-head">
         <div>
-          <h1>{filter === 'desejo' ? 'Lista de desejos' : 'Minha estante'}</h1>
+          <h1>{filter === 'vendido' ? 'Histórico de vendas' : filter === 'doado' ? 'Histórico de doações' : filter === 'desejo' ? 'Lista de desejos' : 'Minha estante'}</h1>
           <p className="sub" style={{ margin: 0 }}>
             {owned} {owned === 1 ? 'livro' : 'livros'} na estante · {counts.desejo ?? 0} desejos
           </p>
@@ -292,7 +300,7 @@ export default function ShelfPage() {
             ))}
           </select>
         </label>
-        {canEdit && (
+        {canEdit && !archiveView && (
           <button
             type="button"
             className={`btn btn-sm ${arranging ? 'btn-primary' : ''}`}
@@ -388,7 +396,7 @@ export default function ShelfPage() {
               </span>
               {b.series && (
                 <span className="saga-tag">
-                  {b.series} {seriesTag(b, books) ?? ''}
+                  {b.series} {seriesTag(b, archiveView ? list : activeBooks) ?? ''}
                 </span>
               )}
               <span className="tiny muted row" style={{ gap: 6 }}>

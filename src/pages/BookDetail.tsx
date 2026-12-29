@@ -1,5 +1,5 @@
 import { ShelfEventDateModal } from '../components/ShelfEventDateModal';
-import { eventLabels, newEvent } from '../lib/shelfEvents';
+import { isArchived, eventLabels, newEvent } from '../lib/shelfEvents';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BookForm } from '../components/BookForm';
@@ -96,7 +96,9 @@ export default function BookDetail() {
     if (book.pages && v >= book.pages) setDialog({ kind: 'finish', status: 'lido' });
   };
 
-  const saga = seriesBooks(book, books);
+  const archived = isArchived(book);
+  const seriesCatalog = archived ? books : books.filter((b) => !isArchived(b));
+  const saga = seriesBooks(book, seriesCatalog);
   const seriesSection = () => {
     if (!book.series || saga.length < 2) return null;
     const read = saga.filter((b) => b.status === 'lido').length;
@@ -106,7 +108,7 @@ export default function BookDetail() {
           <span className="eyebrow">Nesta saga</span>
           <span className="tiny muted">
             {(() => {
-              const total = seriesTotal(book, books);
+              const total = seriesTotal(book, seriesCatalog);
               return total && total > saga.length ? `${read} de ${total} lidos · ${saga.length} na estante` : `${read} de ${saga.length} lidos`;
             })()}
           </span>
@@ -146,7 +148,7 @@ export default function BookDetail() {
         {book.series && (
           <span className="eyebrow" style={{ color: 'var(--wood)' }}>
             {book.series}
-            {seriesPosition(book, books) && ` · ${seriesPosition(book, books)}`}
+            {seriesPosition(book, seriesCatalog) && ` · ${seriesPosition(book, seriesCatalog)}`}
           </span>
         )}
         <span className="muted">
@@ -154,8 +156,8 @@ export default function BookDetail() {
           {book.pages ? ` · ${book.pages} páginas` : ''}
         </span>
         <div className="row wrap" style={{ justifyContent: 'center', gap: 6 }}>
-          <StatusPill status={book.status} legacy={isLegacy} />
-          {book.status !== 'desejo' && (book.owned || book.exit_reason) && (
+          {!archived && <StatusPill status={book.status} legacy={isLegacy} />}
+          {(archived || book.status !== 'desejo') && (book.owned || book.exit_reason) && (
             <span className="pill brown">
               {book.owned ? 'Na estante' : book.exit_reason === 'vendido' ? 'Vendido' : book.exit_reason === 'doado' ? 'Doado' : ''}
             </span>
@@ -174,15 +176,15 @@ export default function BookDetail() {
         )}
       </div>
 
-      {seriesSection()}
+      {!archived && seriesSection()}
 
-      {canEdit && (
+      {canEdit && !archived && (
         <ChipGroup scroll soft label="Status do livro" value={book.status} onChange={onStatus} options={STATUS_OPTIONS} />
       )}
 
-      {(bookShelfEvents.length > 0 || (canEdit && book.status !== 'desejo')) && (
+      {(bookShelfEvents.length > 0 || (canEdit && (archived || book.status !== 'desejo'))) && (
         <section className="card stack">
-          {canEdit && book.status !== 'desejo' && (
+          {canEdit && (archived || book.status !== 'desejo') && (
             <>
               <label className="field small shelf-select">
                 <span>Situação na estante</span>
@@ -193,6 +195,7 @@ export default function BookDetail() {
                     const value = e.target.value as 'na_estante' | 'fora' | BookExitReason;
                     void lib.updateBook(book.id, {
                       owned: value === 'na_estante',
+                      ...(value === 'na_estante' && book.status === 'desejo' ? { status: 'nao_lido' } : {}),
                       exit_reason: value === 'vendido' || value === 'doado' ? value : null
                     });
                   }}
@@ -204,7 +207,6 @@ export default function BookDetail() {
                 </select>
                 <Icon name="down" size={20} stroke={2.2} />
               </label>
-              <span className="tiny muted">Ao mudar a situação, a estante registra a data automaticamente. Use o lápis para corrigir a data.</span>
               {missingExit && (
                 <button className="btn btn-sm" onClick={() => setDialog({ kind: 'add-shelf-event', missingExit })}>
                   {missingExit === 'sold' ? 'Informar data da venda' : 'Informar data da doação'}
@@ -234,7 +236,7 @@ export default function BookDetail() {
         </section>
       )}
 
-      {book.status === 'lendo' && (
+      {!archived && book.status === 'lendo' && (
         <section className="card stack">
           <div className="row between">
             <span className="eyebrow">Progresso</span>
@@ -343,8 +345,8 @@ export default function BookDetail() {
                 <div className="stack grow" style={{ gap: 4 }}>
                   <span className="small">
                     <b>{readingYear(r) ?? 'Sem data'}</b> ·{' '}
-                    {r.status === 'lendo' ? 'em andamento' : r.status === 'abandonado' ? `abandonado${r.pages_read ? ` na p. ${r.pages_read}` : ''}` : 'lido'}
-                    {r.started_at || r.finished_at ? ` · ${fmtDate(r.started_at) || '?'} → ${r.status === 'lendo' ? 'hoje' : fmtDate(r.finished_at) || '?'}` : ''}
+                    {r.status === 'lendo' ? (archived ? 'leitura arquivada' : 'em andamento') : r.status === 'abandonado' ? `abandonado${r.pages_read ? ` na p. ${r.pages_read}` : ''}` : 'lido'}
+                    {r.started_at || r.finished_at ? ` · ${fmtDate(r.started_at) || '?'} → ${r.status === 'lendo' ? (archived ? '—' : 'hoje') : fmtDate(r.finished_at) || '?'}` : ''}
                   </span>
                   <div className="row wrap" style={{ gap: 6 }}>
                     <FormatPill format={r.format} />
