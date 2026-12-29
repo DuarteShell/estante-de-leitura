@@ -281,6 +281,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         if (patch.title != null) patch = { ...patch, title: titleCase(patch.title) };
         if (patch.author) patch = { ...patch, author: nameCase(patch.author) || null };
         patch = normalizePossession(patch);
+        if ((patch.status === 'lendo' || patch.status === 'lido') && dataRef.current.books.find(b => b.id === id)?.queued_at) {
+          patch = { ...patch, queued_at: null };
+        }
         const events = await backend.updateBook(id, patch);
         patchState((d) => ({
           ...d,

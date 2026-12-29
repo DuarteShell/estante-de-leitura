@@ -57,6 +57,7 @@ alter table public.books add column if not exists series         text;
 alter table public.books add column if not exists series_index   numeric(5, 1);
 alter table public.books add column if not exists series_total   int;
 alter table public.books add column if not exists shelf_position int;
+alter table public.books add column if not exists queued_at timestamptz;
 alter table public.books add column if not exists exit_reason text;
 -- progresso em Kindle (%) e audiobook (minutos)
 alter table public.books add column if not exists progress_pct   numeric(5, 2);
@@ -199,10 +200,10 @@ begin
   insert into public.books
     (id, user_id, title, author, isbn, cover_url, genres, pages, status, owned, exit_reason,
      current_page, notes, created_at, updated_at, series, series_index, series_total,
-     shelf_position, progress_pct, audio_minutes, audio_position)
+     shelf_position, queued_at, progress_pct, audio_minutes, audio_position)
   select id, auth.uid(), title, author, isbn, cover_url, coalesce(genres, '{}'), pages, status, owned, exit_reason,
          current_page, notes, coalesce(created_at, now()), coalesce(updated_at, now()), series, series_index,
-         series_total, shelf_position, progress_pct, audio_minutes, audio_position
+         series_total, shelf_position, queued_at, progress_pct, audio_minutes, audio_position
   from jsonb_populate_recordset(null::public.books, items);
   perform set_config('estante.restoring', 'off', true);
   insert into public.shelf_events (id, user_id, book_id, book_title, event_type, occurred_at, current_exit)

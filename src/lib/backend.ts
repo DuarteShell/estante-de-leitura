@@ -53,7 +53,7 @@ const strip = <T extends object>(row: T): T => {
 };
 
 function friendly(msg: string) {
-  if (/(series|shelf_position|shelf_decor|progress_pct|audio_minutes|audio_position|exit_reason|shelf_events|current_exit|restore_shelf).*(column|schema cache|relation|permission|row-level security)|column.*(series|shelf_position|shelf_decor|progress_pct|audio_minutes|audio_position|exit_reason|shelf_events|current_exit|restore_shelf)/i.test(msg))
+  if (/(series|shelf_position|queued_at|shelf_decor|progress_pct|audio_minutes|audio_position|exit_reason|shelf_events|current_exit|restore_shelf).*(column|schema cache|relation|permission|row-level security)|column.*(series|shelf_position|queued_at|shelf_decor|progress_pct|audio_minutes|audio_position|exit_reason|shelf_events|current_exit|restore_shelf)/i.test(msg))
     return 'Falta atualizar o banco: rode o supabase/schema.sql de novo no Supabase';
   if (/invalid login credentials/i.test(msg)) return '@usuário ou PIN incorretos';
   if (/already registered|already exists/i.test(msg)) return 'Esse @ já está em uso';

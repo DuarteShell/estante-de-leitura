@@ -72,6 +72,7 @@ export interface Book {
   series_total?: number | null;
   /** ordem manual na estante (menor = primeiro) */
   shelf_position?: number | null;
+  queued_at?: string | null;
   created_at: string;
   updated_at?: string;
 }

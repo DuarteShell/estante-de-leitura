@@ -3,10 +3,10 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HangingPlant } from '../components/Decor';
 import { Icon, type IconName } from '../components/Icon';
-import { Cover, Empty, Fav } from '../components/ui';
-import { availableYears, shelfInsights, shelfProgress, yearStats, type OpenSeries, type Suggestion, type VolumeState } from '../lib/stats';
-import { FORMAT_SHORT } from '../lib/types';
-import { fmtNum, fmtRating } from '../lib/util';
+import { Cover, Empty, Fav, Modal } from '../components/ui';
+import { availableYears, shelfInsights, shelfProgress, yearStats, type OpenSeries, type VolumeState } from '../lib/stats';
+import { FORMAT_SHORT, STATUS_LABEL, type Book } from '../lib/types';
+import { fmtNum, fmtRating, norm } from '../lib/util';
 import { useLibrary } from '../store/library';
 import { readingProgress } from '../lib/progress';
 
@@ -67,14 +67,96 @@ function Kpi({ icon, value, label, bg, fg }: { icon: IconName; value: string; la
   );
 }
 
-function PickCard({ s, base }: { s: Suggestion; base: string }) {
+function PickCard({ book, reason, base }: { book: Book; reason?: string; base: string }) {
   return (
-    <Link to={`${base}/livro/${s.book.id}`} className="pick">
-      <Cover book={s.book} width={80} />
-      <span className="serif pick-t">{s.book.title}</span>
-      {s.book.author && <span className="pick-a">{s.book.author}</span>}
-      <span className="pick-why">{s.reason}</span>
+    <Link to={`${base}/livro/${book.id}`} className="pick">
+      <Cover book={book} width={80} />
+      <span className="serif pick-t">{book.title}</span>
+      {book.author && <span className="pick-a">{book.author}</span>}
+      {reason && <span className="pick-why">{reason}</span>}
     </Link>
+  );
+}
+
+function NextReads() {
+  const { books, canEdit, base, updateBook } = useLibrary();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [limit, setLimit] = useState(50);
+  const available = books.filter((b) => b.status !== 'lendo' && b.status !== 'lido');
+  const queued = available
+    .filter((b) => b.queued_at)
+    .sort((a, b) => Date.parse(a.queued_at!) - Date.parse(b.queued_at!));
+
+  if (!canEdit && !queued.length) return null;
+
+  const search = norm(query);
+  const matches = open ? available
+    .filter((b) => !b.queued_at)
+    .filter((b) => !search || norm(b.title).includes(search) || norm(b.author).includes(search))
+    .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR')) : [];
+
+  async function toggle(book: Book) {
+    setBusy(true);
+    try {
+      await updateBook(book.id, { queued_at: book.queued_at ? null : new Date().toISOString() });
+      setOpen(false);
+    } catch {
+      // A biblioteca já exibe o erro. Mantém a busca para tentar novamente.
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card stack" aria-labelledby="next-reads">
+      <div className="row between wrap">
+        <h2 className="eyebrow" id="next-reads">Próximas leituras</h2>
+        {canEdit && (
+          <button className="btn btn-sm" disabled={busy} onClick={() => { setQuery(''); setLimit(50); setOpen(true); }}>
+            <Icon name="plus" size={16} /> Escolher livro
+          </button>
+        )}
+      </div>
+      {queued.length ? (
+        <div className="next-books">
+          {queued.map((book) => (
+            <div className="next-book" key={book.id}>
+              <PickCard book={book} base={base} />
+              {canEdit && (
+                <button className="icon-btn" disabled={busy} aria-label={`Remover ${book.title} das próximas leituras`} onClick={() => toggle(book)}>
+                  <Icon name="close" size={16} />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <span className="small muted">Escolha os livros que quer ler depois. Quando começar a ler um deles, ele sai desta lista.</span>
+      )}
+      {canEdit && open && (
+        <Modal title="Escolher próxima leitura" onClose={() => setOpen(false)}>
+          <div className="stack">
+            <input className="input" type="search" autoFocus aria-label="Buscar por título ou autor" placeholder="Buscar por título ou autor" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(50); }} />
+            <div className="stack next-results">
+              {matches.slice(0, limit).map((book) => (
+                <button key={book.id} className="book-row" disabled={busy} onClick={() => toggle(book)}>
+                  <Cover book={book} width={38} />
+                  <span className="stack grow" style={{ gap: 4 }}>
+                    <span className="t">{book.title}</span>
+                    <span className="small muted">{book.author && `${book.author} · `}{STATUS_LABEL[book.status]}</span>
+                  </span>
+                  <Icon name="plus" size={18} />
+                </button>
+              ))}
+              {matches.length > limit && <button className="btn btn-sm" onClick={() => setLimit(limit + 50)}>Ver mais livros</button>}
+              {!matches.length && <span className="small muted">{search ? 'Nenhum livro disponível para essa busca.' : 'Não há mais livros para escolher. Livros lidos ou em leitura ficam fora desta lista.'}</span>}
+            </div>
+          </div>
+        </Modal>
+      )}
+    </section>
   );
 }
 
@@ -287,14 +369,16 @@ export default function Home() {
               )}
             </div>
 
+            <NextReads />
+
             {(picks.length > 0 || insights.openSeries.length > 0) && (
               <section className={`card insights-grid${picks.length > 0 && insights.openSeries.length > 0 ? ' two' : ''}`}>
                 {picks.length > 0 && (
                   <div className="stack pick-col">
-                    <span className="eyebrow">{fromShelf ? 'Pra ler a seguir' : 'Da lista de desejos'}</span>
+                    <span className="eyebrow">{fromShelf ? 'Sugestões da estante' : 'Da lista de desejos'}</span>
                     <div className="pick-grid">
                       {picks.map((p) => (
-                        <PickCard key={p.book.id} s={p} base={base} />
+                        <PickCard key={p.book.id} {...p} base={base} />
                       ))}
                     </div>
                     <Link to={`${base}/estante?f=${shelfPct.notStarted > 0 ? 'nao_lido' : fromShelf ? 'abandonado' : 'desejo'}`} className="pick-more">

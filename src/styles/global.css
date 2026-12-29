@@ -254,6 +254,11 @@ h3 { font-size: 17px; }
 .insights-grid { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .insights-grid.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .insights-grid.two > :last-child { border-left: 1px solid var(--line); padding-left: 22px; } }
 .pick-grid { display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.next-books { display: flex; gap: 20px; overflow-x: auto; padding: 8px 6px; }
+.next-book { position: relative; flex: 0 0 80px; }
+.next-book .icon-btn { position: absolute; top: -6px; right: -6px; width: 32px; height: 32px; border-radius: 50%; box-shadow: var(--shadow); }
+.next-results { max-height: 52dvh; overflow-y: auto; padding: 4px; }
+.next-results .book-row { text-align: left; overflow-wrap: anywhere; }
 .pick { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--ink); min-width: 0; max-width: 80px; }
 .pick .cover { transition: transform 0.2s ease; }
 .pick:hover .cover { transform: translateY(-3px); }
@@ -507,6 +512,7 @@ body.dragging { cursor: grabbing; user-select: none; -webkit-user-select: none; 
   /* sugestões: capas maiores ocupando a coluna */
   .pick-grid { grid-template-columns: repeat(3, minmax(0, 130px)); justify-content: space-between; }
   .pick { max-width: 130px; }
+  .next-book { flex-basis: 130px; }
   .pick .cover { width: 100% !important; height: auto !important; aspect-ratio: 2 / 3; }
 }
 
