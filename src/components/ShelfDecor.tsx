@@ -161,6 +161,16 @@ const Suculentas: Art = ({ tone }) => {
   );
 };
 
+export function ShelfPlants() {
+  return (
+    <svg className="story-plants" viewBox="0 0 164 100" aria-hidden="true">
+      <g transform="translate(46 0)"><Costela tone={0} /></g>
+      <g transform="translate(0 22)"><Planta tone={0} /></g>
+      <g transform="translate(104 56)"><Suculentas tone={2} /></g>
+    </svg>
+  );
+}
+
 const PEND_POTS: [string, string, string][] = [
   ['Branco', '#F3EEE4', '#D8D0C0'],
   ['Terracota', '#C4855E', '#A7643F'],

@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "test:shelf": "node --import tsx scripts/test-shelf.ts",
     "test:import": "tsx scripts/test-import.ts"
   },
   "dependencies": {

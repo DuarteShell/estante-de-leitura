@@ -1,4 +1,6 @@
 export type BookStatus = 'nao_lido' | 'lendo' | 'lido' | 'abandonado' | 'desejo';
+export type BookExitReason = 'vendido' | 'doado';
+export type ShelfEventType = 'legacy' | 'added' | 'acquired' | 'purchased' | 'gift' | 'sold' | 'donated' | 'removed';
 export type ReadingStatus = 'lendo' | 'lido' | 'abandonado';
 export type ReadingFormat = 'fisico' | 'kindle' | 'audiobook' | 'outro';
 
@@ -56,6 +58,7 @@ export interface Book {
   pages: number | null;
   status: BookStatus;
   owned: boolean;
+  exit_reason?: BookExitReason | null;
   current_page: number | null;
   /** progresso em % (0–100), usado quando a leitura é no Kindle / e-book */
   progress_pct?: number | null;
@@ -99,11 +102,24 @@ export interface Quote {
   created_at: string;
 }
 
+export interface ShelfEvent {
+  current_exit?: boolean;
+  id: string;
+  user_id?: string;
+  book_id: string;
+  book_title: string;
+  event_type: ShelfEventType;
+  occurred_at: string | null;
+}
+
 export interface LibraryData {
   profile: Profile | null;
   books: Book[];
   readings: Reading[];
   quotes: Quote[];
+  shelf_events: ShelfEvent[];
+  /** Versão do retrato inicial da estante, usado na migração do armazenamento local/cache. */
+  shelf_baseline_version?: number;
 }
 
 export const STATUS_LABEL: Record<BookStatus, string> = {

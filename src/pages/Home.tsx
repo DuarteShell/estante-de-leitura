@@ -1,3 +1,4 @@
+import { possession } from '../lib/shelfEvents';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HangingPlant } from '../components/Decor';
@@ -131,11 +132,14 @@ export default function Home() {
   const [year, setYear] = useState(thisYear);
   const s = useMemo(() => yearStats(year, books, readings), [year, books, readings]);
   const reading = books.filter((b) => b.status === 'lendo');
-  const totals = {
-    shelf: books.filter((b) => b.owned && b.status !== 'desejo').length,
-    read: books.filter((b) => b.status === 'lido').length,
-    wish: books.filter((b) => b.status === 'desejo').length
-  };
+  const totals = useMemo(() => {
+    const result = { na_estante: 0, read: 0, desejo: 0, sem_posse: 0, vendido: 0, doado: 0 };
+    for (const book of books) {
+      result[possession(book)]++;
+      if (book.status === 'lido') result.read++;
+    }
+    return result;
+  }, [books]);
   const shelfPct = useMemo(() => shelfProgress(books), [books]);
   const insights = useMemo(() => shelfInsights(books, readings), [books, readings]);
   const fromShelf = shelfPct.notStarted + shelfPct.abandoned > 0;
@@ -201,8 +205,11 @@ export default function Home() {
                 <span className="eyebrow">Visão geral</span>
                 <h2 id="sec-estante">{canEdit ? 'Sua estante' : 'A estante'}</h2>
                 <span className="small muted">
-                  <b>{totals.shelf}</b> na estante · <b>{totals.read}</b> lidos no total · <b>{totals.wish}</b> na lista de desejos
+                  <b>{totals.na_estante}</b> na estante · <b>{totals.read}</b> lidos no total · <b>{totals.desejo}</b> na lista de desejos ·{' '}
+                  <Link to={`${base}/estante?f=vendido`}><b>{totals.vendido}</b> vendidos</Link> ·{' '}
+                  <Link to={`${base}/estante?f=doado`}><b>{totals.doado}</b> doados</Link>
                 </span>
+                <Link className="small" to={`${base}/perfil?aba=estante`}>Ver evolução da estante</Link>
               </div>
             </div>
 
@@ -266,7 +273,7 @@ export default function Home() {
                   </div>
                   {shelfPct.unread === 0 ? (
                     <span className="tip">
-                      <Icon name="check" size={16} /> Todos os livros da estante já foram lidos{totals.wish ? ` · ${totals.wish} na lista de desejos` : ''}
+                      <Icon name="check" size={16} /> Todos os livros da estante já foram lidos{totals.desejo ? ` · ${totals.desejo} na lista de desejos` : ''}
                     </span>
                   ) : (
                     shelfPct.pct < 50 &&

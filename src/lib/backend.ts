@@ -1,5 +1,6 @@
+import { changePossession, migrateShelf, newEvent, possession, shelfVersion } from './shelfEvents';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Book, LibraryData, Profile, Quote, Reading } from './types';
+import type { Book, LibraryData, Profile, Quote, Reading, ShelfEvent } from './types';
 
 export interface PublicShelf {
   username: string;
@@ -23,8 +24,8 @@ export interface Backend {
   loadLibrary(username: string): Promise<LibraryData | null>;
   listPublic(): Promise<PublicShelf[]>;
   saveProfile(p: Partial<Profile>): Promise<Profile>;
-  insertBooks(rows: Book[]): Promise<void>;
-  updateBook(id: string, patch: Partial<Book>): Promise<void>;
+  insertBooks(rows: Book[]): Promise<ShelfEvent[]>;
+  updateBook(id: string, patch: Partial<Book>): Promise<ShelfEvent[] | null>;
   deleteBook(id: string): Promise<void>;
   /** grava a ordem manual: ids na ordem desejada */
   reorderBooks(ids: string[]): Promise<void>;
@@ -33,6 +34,10 @@ export interface Backend {
   deleteReading(id: string): Promise<void>;
   insertQuotes(rows: Quote[]): Promise<void>;
   deleteQuote(id: string): Promise<void>;
+  restoreBooks(books: Book[], events: ShelfEvent[]): Promise<void>;
+  deleteShelfEvent(id: string): Promise<void>;
+  addShelfEvent(row: ShelfEvent): Promise<void>;
+  updateShelfEvent(id: string, patch: Pick<ShelfEvent, 'event_type' | 'occurred_at' | 'current_exit'>): Promise<void>;
   uploadCover(file: File): Promise<string>;
 }
 
@@ -48,7 +53,7 @@ const strip = <T extends object>(row: T): T => {
 };
 
 function friendly(msg: string) {
-  if (/(series|shelf_position|shelf_decor|progress_pct|audio_minutes|audio_position).*(column|schema cache)|column.*(series|shelf_position|shelf_decor|progress_pct|audio_minutes|audio_position)/i.test(msg))
+  if (/(series|shelf_position|shelf_decor|progress_pct|audio_minutes|audio_position|exit_reason|shelf_events|current_exit|restore_shelf).*(column|schema cache|relation|permission|row-level security)|column.*(series|shelf_position|shelf_decor|progress_pct|audio_minutes|audio_position|exit_reason|shelf_events|current_exit|restore_shelf)/i.test(msg))
     return 'Falta atualizar o banco: rode o supabase/schema.sql de novo no Supabase';
   if (/invalid login credentials/i.test(msg)) return '@usuário ou PIN incorretos';
   if (/already registered|already exists/i.test(msg)) return 'Esse @ já está em uso';
@@ -129,13 +134,29 @@ class SupabaseBackend implements Backend {
     await this.sb.auth.signOut();
   }
 
+  private async eventsFor(userId: string, bookId?: string) {
+    const events: ShelfEvent[] = [];
+    let total: number | null = null;
+    for (;;) {
+      let query = this.sb.from('shelf_events').select('*', { count: events.length ? undefined : 'exact' }).eq('user_id', userId).order('id').limit(500);
+      if (bookId) query = query.eq('book_id', bookId);
+      if (events.length) query = query.gt('id', events[events.length - 1].id);
+      const response = await query;
+      const page = this.check(response) as ShelfEvent[];
+      events.push(...page);
+      total ??= response.count;
+      if (!page.length || (total !== null && events.length >= total)) return events;
+    }
+  }
+
   async loadLibrary(username: string): Promise<LibraryData | null> {
     const profile = this.check(await this.sb.from('profiles').select('*').eq('username', username.toLowerCase()).maybeSingle()) as Profile | null;
     if (!profile) return null;
-    const [b, r, q] = await Promise.all([
+    const [b, r, q, e] = await Promise.all([
       this.sb.from('books').select('*').eq('user_id', profile.id).order('created_at').limit(5000),
       this.sb.from('readings').select('*').eq('user_id', profile.id).limit(10000),
-      this.sb.from('quotes').select('*').eq('user_id', profile.id).order('created_at').limit(10000)
+      this.sb.from('quotes').select('*').eq('user_id', profile.id).order('created_at').limit(10000),
+      this.eventsFor(profile.id)
     ]);
     return {
       profile,
@@ -145,7 +166,9 @@ class SupabaseBackend implements Backend {
         progress_pct: x.progress_pct == null ? null : Number(x.progress_pct)
       })),
       readings: (this.check(r) as Reading[]).map((x) => ({ ...x, rating: x.rating == null ? null : Number(x.rating) })),
-      quotes: this.check(q) as Quote[]
+      quotes: this.check(q) as Quote[],
+      shelf_events: e,
+      shelf_baseline_version: shelfVersion
     };
   }
 
@@ -169,11 +192,23 @@ class SupabaseBackend implements Backend {
     }
   }
 
-  insertBooks(rows: Book[]) {
-    return this.chunked(rows.map(strip), (part) => this.sb.from('books').insert(part));
+  async insertBooks(rows: Book[]) {
+    const events: ShelfEvent[] = [];
+    for (let i = 0; i < rows.length; i += 200) {
+      const part = rows.slice(i, i + 200);
+      this.check(await this.sb.from('books').insert(part.map(strip)));
+      const insertedEvents = this.check(
+        await this.sb.from('shelf_events').select('*').in('book_id', part.map((b) => b.id)).order('occurred_at')
+      ) as ShelfEvent[];
+      events.push(...insertedEvents);
+    }
+    return events;
   }
   async updateBook(id: string, patch: Partial<Book>) {
-    this.check(await this.sb.from('books').update(strip(patch)).eq('id', id));
+    const updated = this.check(await this.sb.from('books').update(strip(patch)).eq('id', id).select('user_id').single());
+    if (patch.owned == null && patch.exit_reason === undefined && patch.status === undefined) return null;
+    if (!updated) throw new Error('Livro não encontrado');
+    return this.eventsFor(updated.user_id, id);
   }
   async deleteBook(id: string) {
     this.check(await this.sb.from('books').delete().eq('id', id));
@@ -201,6 +236,21 @@ class SupabaseBackend implements Backend {
   async deleteQuote(id: string) {
     this.check(await this.sb.from('quotes').delete().eq('id', id));
   }
+  async restoreBooks(books: Book[], events: ShelfEvent[]) {
+    this.check(await this.sb.rpc('restore_shelf', { items: books.map(strip), history: events.map(strip) }));
+  }
+  async deleteShelfEvent(id: string) {
+    this.check(await this.sb.from('shelf_events').delete().eq('id', id).select('id').single());
+  }
+  async addShelfEvent(row: ShelfEvent) {
+    const userId = await this.currentUserId();
+    if (!userId) throw new Error('Entre para registrar movimentações da estante');
+    const { user_id: _userId, ...event } = row;
+    this.check(await this.sb.from('shelf_events').insert({ ...event, user_id: userId }));
+  }
+  async updateShelfEvent(id: string, patch: Pick<ShelfEvent, 'event_type' | 'occurred_at' | 'current_exit'>) {
+    this.check(await this.sb.from('shelf_events').update(patch).eq('id', id).select('id').single());
+  }
 
   async uploadCover(file: File) {
     const uid = await this.currentUserId();
@@ -221,22 +271,31 @@ const LOCAL_KEY = 'estante:v1';
 const LOCAL_ID = 'local';
 export const LOCAL_USERNAME = 'eu';
 
-class LocalBackend implements Backend {
+export class LocalBackend implements Backend {
   mode = 'local' as const;
 
   private read(): LibraryData {
     const fresh: Profile = { id: LOCAL_ID, username: LOCAL_USERNAME, is_public: true, display_name: 'Leitor', site_title: null, bio: null, annual_goal: 24 };
+    const empty: LibraryData = { profile: fresh, books: [], readings: [], quotes: [], shelf_events: [], shelf_baseline_version: shelfVersion };
+    let raw: string | null;
     try {
-      const raw = localStorage.getItem(LOCAL_KEY);
-      if (raw) {
-        const d = JSON.parse(raw) as LibraryData;
-        d.profile = { ...fresh, ...d.profile, id: LOCAL_ID, username: LOCAL_USERNAME };
-        return d;
-      }
+      raw = localStorage.getItem(LOCAL_KEY);
     } catch {
-      /* armazenamento indisponível */
+      return empty;
     }
-    return { profile: fresh, books: [], readings: [], quotes: [] };
+    if (!raw) return empty;
+    let d: LibraryData;
+    try {
+      d = JSON.parse(raw) as LibraryData;
+    } catch {
+      return empty;
+    }
+    d.profile = { ...fresh, ...d.profile, id: LOCAL_ID, username: LOCAL_USERNAME };
+    if (d.shelf_baseline_version !== shelfVersion) {
+      migrateShelf(d);
+      this.write(d);
+    }
+    return d;
   }
   private write(d: LibraryData) {
     try {
@@ -245,11 +304,11 @@ class LocalBackend implements Backend {
       throw new Error('Não deu pra salvar no navegador (armazenamento cheio?)');
     }
   }
-  private mutate(fn: (d: LibraryData) => void) {
+  private mutate<T>(fn: (d: LibraryData) => T): Promise<T> {
     const d = this.read();
-    fn(d);
+    const result = fn(d);
     this.write(d);
-    return Promise.resolve();
+    return Promise.resolve(result);
   }
 
   async currentUserId() {
@@ -281,16 +340,29 @@ class LocalBackend implements Backend {
     return d.profile;
   }
   insertBooks(rows: Book[]) {
-    return this.mutate((d) => d.books.push(...rows));
+    return this.mutate((d) => {
+      const events = rows.filter(b => possession(b) === 'na_estante').map(b => newEvent(b, 'added', new Date().toISOString()));
+      d.books.push(...rows);
+      d.shelf_events.push(...events);
+      return events;
+    });
   }
   updateBook(id: string, patch: Partial<Book>) {
     return this.mutate((d) => {
-      d.books = d.books.map((b) => (b.id === id ? { ...b, ...patch } : b));
+      const current = d.books.find((b) => b.id === id);
+      if (!current) throw new Error('Livro não encontrado');
+      const next = { ...current, ...patch, updated_at: new Date().toISOString() };
+      d.books = d.books.map(b => b.id === id ? next : b);
+      if (patch.owned == null && patch.exit_reason === undefined && patch.status === undefined) return null;
+      const events = changePossession(current, next, d.shelf_events.filter(e => e.book_id === id), next.updated_at);
+      d.shelf_events = [...d.shelf_events.filter(e => e.book_id !== id), ...events];
+      return events;
     });
   }
   deleteBook(id: string) {
     return this.mutate((d) => {
       d.books = d.books.filter((b) => b.id !== id);
+      d.shelf_events = d.shelf_events.filter(e => e.book_id !== id);
       d.readings = d.readings.filter((r) => r.book_id !== id);
       d.quotes = d.quotes.filter((q) => q.book_id !== id);
     });
@@ -302,7 +374,9 @@ class LocalBackend implements Backend {
     });
   }
   insertReadings(rows: Reading[]) {
-    return this.mutate((d) => d.readings.push(...rows));
+    return this.mutate((d) => {
+      d.readings.push(...rows);
+    });
   }
   updateReading(id: string, patch: Partial<Reading>) {
     return this.mutate((d) => {
@@ -315,11 +389,35 @@ class LocalBackend implements Backend {
     });
   }
   insertQuotes(rows: Quote[]) {
-    return this.mutate((d) => d.quotes.push(...rows));
+    return this.mutate((d) => {
+      d.quotes.push(...rows);
+    });
   }
   deleteQuote(id: string) {
     return this.mutate((d) => {
       d.quotes = d.quotes.filter((q) => q.id !== id);
+    });
+  }
+  restoreBooks(books: Book[], events: ShelfEvent[]) {
+    return this.mutate(d => {
+      d.books.push(...books);
+      d.shelf_events.push(...events);
+    });
+  }
+  deleteShelfEvent(id: string) {
+    return this.mutate(d => {
+      d.shelf_events = d.shelf_events.filter(e => e.id !== id);
+    });
+  }
+  addShelfEvent(row: ShelfEvent) {
+    return this.mutate(d => {
+      if (d.shelf_events.some(e => e.id === row.id)) throw new Error('Movimentação já registrada');
+      d.shelf_events.push(row);
+    });
+  }
+  updateShelfEvent(id: string, patch: Pick<ShelfEvent, 'event_type' | 'occurred_at' | 'current_exit'>) {
+    return this.mutate((d) => {
+      d.shelf_events = d.shelf_events.map((event) => (event.id === id ? { ...event, ...patch } : event));
     });
   }
   async uploadCover(file: File) {
@@ -356,8 +454,8 @@ async function shrinkImage(file: File, maxW: number): Promise<Blob> {
   }
 }
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const url = import.meta.env?.VITE_SUPABASE_URL as string | undefined;
 // Chave pública: a nova "publishable" (sb_publishable_...) ou a antiga "anon"
-const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined;
+const key = (import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY ?? import.meta.env?.VITE_SUPABASE_ANON_KEY) as string | undefined;
 
 export const backend: Backend = url && key ? new SupabaseBackend(createClient(url, key)) : new LocalBackend();

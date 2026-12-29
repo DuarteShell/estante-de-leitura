@@ -45,6 +45,7 @@ create table if not exists public.books (
   status       text not null default 'nao_lido'
                check (status in ('nao_lido', 'lendo', 'lido', 'abandonado', 'desejo')),
   owned        boolean not null default true,   -- está na estante física/digital
+  exit_reason  text,
   current_page int check (current_page is null or current_page >= 0),
   notes        text,
   created_at   timestamptz not null default now(),
@@ -56,6 +57,7 @@ alter table public.books add column if not exists series         text;
 alter table public.books add column if not exists series_index   numeric(5, 1);
 alter table public.books add column if not exists series_total   int;
 alter table public.books add column if not exists shelf_position int;
+alter table public.books add column if not exists exit_reason text;
 -- progresso em Kindle (%) e audiobook (minutos)
 alter table public.books add column if not exists progress_pct   numeric(5, 2);
 alter table public.books add column if not exists audio_minutes  int;
@@ -67,9 +69,149 @@ do $$ begin
        and (audio_position is null or audio_position >= 0));
 exception when duplicate_object then null; end $$;
 do $$ begin
+  alter table public.books add constraint books_exit_reason_values
+    check (exit_reason is null or exit_reason in ('vendido', 'doado'));
+exception when duplicate_object then null; end $$;
+do $$ begin
   alter table public.books add constraint books_series_numbers
     check ((series_index is null or series_index >= 0) and (series_total is null or series_total > 0));
 exception when duplicate_object then null; end $$;
+
+-- ---------- Histórico de entradas e saídas da estante ----------
+create table if not exists public.shelf_events (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users on delete cascade,
+  book_id    uuid not null,
+  book_title text not null,
+  event_type text not null,
+  occurred_at timestamptz
+);
+alter table public.shelf_events alter column occurred_at drop not null;
+alter table public.shelf_events drop constraint if exists shelf_events_event_type_check;
+alter table public.shelf_events add constraint shelf_events_event_type_check
+  check (event_type in ('legacy', 'added', 'acquired', 'purchased', 'gift', 'sold', 'donated', 'removed'));
+-- O ID distingue movimentações do mesmo tipo no mesmo mês.
+drop index if exists public.shelf_events_book_event_time_key;
+create unique index if not exists books_id_owner_key on public.books (id, user_id);
+do $$ begin
+  -- Preserva registros órfãos de versões anteriores sem permitir novos.
+  alter table public.shelf_events add constraint shelf_events_book_owner_fk
+    foreign key (book_id, user_id) references public.books (id, user_id) on delete cascade not valid;
+exception when duplicate_object then null; end $$;
+create index if not exists shelf_events_owner_id_idx on public.shelf_events (user_id, id);
+create index if not exists shelf_events_book_idx on public.shelf_events (book_id);
+
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public'
+                 and table_name = 'shelf_events' and column_name = 'current_exit') then
+    alter table public.shelf_events add column current_exit boolean not null default false;
+    update public.shelf_events set current_exit = true where id in (
+      select distinct on (b.id) e.id from public.books b
+      join public.shelf_events e on b.id = e.book_id and b.user_id = e.user_id
+      where not b.owned and e.event_type in ('removed', 'sold', 'donated')
+      order by b.id, e.occurred_at desc nulls last, e.id
+    );
+  end if;
+end $$;
+create unique index if not exists shelf_events_current_exit_key
+  on public.shelf_events (book_id) where current_exit;
+create unique index if not exists shelf_events_legacy_book_key
+  on public.shelf_events (book_id) where event_type = 'legacy';
+create index if not exists shelf_events_user_time_idx
+  on public.shelf_events (user_id, occurred_at);
+
+create table if not exists public.shelf_event_baselines (
+  user_id uuid primary key references auth.users on delete cascade
+);
+revoke all on public.shelf_event_baselines from anon, authenticated;
+
+create or replace function public.initialize_shelf_baseline() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.shelf_event_baselines (user_id) values (new.id) on conflict do nothing;
+  return new;
+end $$;
+drop trigger if exists profiles_initialize_shelf_baseline on public.profiles;
+create trigger profiles_initialize_shelf_baseline after insert on public.profiles
+  for each row execute function public.initialize_shelf_baseline();
+
+-- A primeira execução guarda o acervo atual como legado, sem inventar datas.
+do $$
+declare
+  owner_row record;
+begin
+  for owner_row in
+    select p.id from public.profiles p
+    where not exists (select 1 from public.shelf_event_baselines s where s.user_id = p.id)
+  loop
+    insert into public.shelf_event_baselines (user_id) values (owner_row.id) on conflict do nothing;
+    insert into public.shelf_events (user_id, book_id, book_title, event_type, occurred_at)
+    select b.user_id, b.id, b.title, 'legacy', null
+    from public.books b
+    where b.user_id = owner_row.id and b.owned and b.status <> 'desejo'
+      and not exists (select 1 from public.shelf_events e where e.book_id = b.id and e.user_id = b.user_id)
+    on conflict do nothing;
+  end loop;
+end $$;
+
+create or replace function public.record_shelf_event() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  event_kind text;
+  was_owned boolean := false;
+  is_owned boolean := new.owned and new.status <> 'desejo';
+begin
+  if tg_op = 'INSERT' then
+    if current_setting('estante.restoring', true) = 'on' or not is_owned then return new; end if;
+    event_kind := 'added';
+  else
+    was_owned := old.owned and old.status <> 'desejo';
+    if is_owned and not was_owned then
+      update public.shelf_events set current_exit = false
+        where book_id = new.id and user_id = new.user_id and current_exit;
+      event_kind := 'acquired';
+    elsif not is_owned and (was_owned or old.exit_reason is distinct from new.exit_reason) then
+      event_kind := case new.exit_reason when 'vendido' then 'sold' when 'doado' then 'donated' else 'removed' end;
+      if not was_owned then
+        update public.shelf_events set event_type = event_kind
+          where book_id = new.id and user_id = new.user_id and current_exit;
+        if found or new.exit_reason is null then return new; end if;
+      end if;
+    end if;
+  end if;
+  if event_kind is not null then
+    insert into public.shelf_events (user_id, book_id, book_title, event_type, occurred_at, current_exit)
+    values (new.user_id, new.id, new.title, event_kind, now(), not is_owned);
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists books_record_shelf_event on public.books;
+create trigger books_record_shelf_event
+  after insert or update of owned, exit_reason, status on public.books
+  for each row execute function public.record_shelf_event();
+
+-- Restauração atômica de livros e movimentações, sob as políticas do usuário.
+create or replace function public.restore_shelf(items jsonb, history jsonb) returns void
+language plpgsql security invoker set search_path = public as $$
+begin
+  perform set_config('estante.restoring', 'on', true);
+  insert into public.books
+    (id, user_id, title, author, isbn, cover_url, genres, pages, status, owned, exit_reason,
+     current_page, notes, created_at, updated_at, series, series_index, series_total,
+     shelf_position, progress_pct, audio_minutes, audio_position)
+  select id, auth.uid(), title, author, isbn, cover_url, coalesce(genres, '{}'), pages, status, owned, exit_reason,
+         current_page, notes, coalesce(created_at, now()), coalesce(updated_at, now()), series, series_index,
+         series_total, shelf_position, progress_pct, audio_minutes, audio_position
+  from jsonb_populate_recordset(null::public.books, items);
+  perform set_config('estante.restoring', 'off', true);
+  insert into public.shelf_events (id, user_id, book_id, book_title, event_type, occurred_at, current_exit)
+  select id, auth.uid(), book_id, book_title, event_type, occurred_at, coalesce(current_exit, false)
+  from jsonb_populate_recordset(null::public.shelf_events, history)
+  on conflict (id) do nothing;
+end $$;
+revoke all on function public.restore_shelf(jsonb, jsonb) from public;
+grant execute on function public.restore_shelf(jsonb, jsonb) to authenticated;
 
 -- ---------- Leituras (cada vez que um livro foi lido) ----------
 -- Um livro "lido" sem nenhuma leitura registrada = leitura legado.
@@ -182,6 +324,7 @@ grant execute on function public.reorder_books(uuid[]) to authenticated;
 -- ---------- Segurança (RLS) ----------
 alter table public.profiles enable row level security;
 alter table public.books    enable row level security;
+alter table public.shelf_events enable row level security;
 alter table public.readings enable row level security;
 alter table public.quotes   enable row level security;
 
@@ -203,6 +346,23 @@ begin
                     using (auth.uid() = user_id) with check (auth.uid() = user_id)', t);
   end loop;
 end $$;
+
+drop policy if exists "leitura publica" on public.shelf_events;
+create policy "leitura publica" on public.shelf_events for select
+  using (auth.uid() = user_id or public.is_public_owner(user_id));
+drop policy if exists "dono altera eventos" on public.shelf_events;
+create policy "dono altera eventos" on public.shelf_events for update to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "dono registra eventos" on public.shelf_events;
+create policy "dono registra eventos" on public.shelf_events for insert to authenticated
+  with check (auth.uid() = user_id);
+drop policy if exists "dono apaga eventos" on public.shelf_events;
+create policy "dono apaga eventos" on public.shelf_events for delete to authenticated using (auth.uid() = user_id);
+revoke all on public.shelf_events from anon, authenticated;
+grant delete on public.shelf_events to authenticated;
+grant select on public.shelf_events to anon, authenticated;
+grant insert (id, user_id, book_id, book_title, event_type, occurred_at, current_exit) on public.shelf_events to authenticated;
+grant update (event_type, occurred_at, current_exit) on public.shelf_events to authenticated;
 
 drop policy if exists "leitura publica" on public.profiles;
 drop policy if exists "dono escreve" on public.profiles;

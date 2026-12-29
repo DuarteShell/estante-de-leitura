@@ -1,3 +1,4 @@
+import { Tile, Columns } from './ProfileCharts';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { availableYears, readerProfile, SIZE_LABELS, type AxisKey, type Period, type ProfileAxis } from '../lib/stats';
@@ -5,7 +6,7 @@ import { FORMAT_SHORT, type Book, type ReadingFormat } from '../lib/types';
 import { fmtNum, fmtRating, readingYear } from '../lib/util';
 import { useLibrary } from '../store/library';
 import { Icon } from './Icon';
-import { Cover, Empty } from './ui';
+import { ChipGroup, Cover, Empty } from './ui';
 
 /** cor do período escolhido (destaque) e do histórico geral (comparação, só contorno) */
 const C_MAIN = '#4F6B47';
@@ -75,16 +76,6 @@ function Radar({ axes, compare, active, setActive, label }: { axes: ProfileAxis[
 
 /* ---------------- peças ---------------- */
 
-function Tile({ value, label, delta }: { value: string; label: string; delta?: string | null }) {
-  return (
-    <div className="ptile">
-      <b>{value}</b>
-      <span>{label}</span>
-      {delta && <small>{delta}</small>}
-    </div>
-  );
-}
-
 /** lista de barras horizontais alinhadas: nome · barra · número */
 function Meters({ rows, max, unit }: { rows: { name: string; n: number; icon?: React.ReactNode }[]; max?: number; unit?: (n: number) => string }) {
   const top = max ?? Math.max(1, ...rows.map((r) => r.n));
@@ -106,18 +97,29 @@ function Meters({ rows, max, unit }: { rows: { name: string; n: number; icon?: R
   );
 }
 
-function Columns({ data, highlight }: { data: { label: string; n: number; title: string }[]; highlight?: number }) {
-  const max = Math.max(1, ...data.map((d) => d.n));
+function PeriodTags<T extends string | number>({
+  options,
+  value,
+  onChange,
+  label
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  label: string;
+}) {
+  const stringValue = String(value);
   return (
-    <div className="bars cols" role="list">
-      {data.map((d, i) => (
-        <div key={d.label} className="bar" role="listitem" title={d.title} aria-label={d.title}>
-          <em>{d.n || ''}</em>
-          <i className={d.n === 0 ? 'zero' : i === highlight ? 'now' : ''} style={{ height: `${(d.n / max) * 100}%` }} />
-          <span>{d.label}</span>
-        </div>
-      ))}
-    </div>
+    <ChipGroup
+      scroll
+      label={label}
+      options={options.map((option) => ({ value: String(option.value), label: option.label }))}
+      value={stringValue}
+      onChange={(selected) => {
+        const option = options.find((item) => String(item.value) === selected);
+        if (option) onChange(option.value);
+      }}
+    />
   );
 }
 
@@ -158,13 +160,17 @@ export function ReaderProfile() {
 
   const p = useMemo(() => readerProfile(period, books, readings), [period, books, readings]);
   const all = useMemo(() => readerProfile('all', books, readings), [books, readings]);
+  const periodOptions = (['all', ...years, ...(all.legacy ? ['legado'] : [])] as Period[]).map((value) => ({
+    value,
+    label: value === 'all' ? 'Geral' : value === 'legado' ? 'Legado' : String(value)
+  }));
   const prev = useMemo(() => (typeof period === 'number' ? readerProfile(period - 1, books, readings) : null), [period, books, readings]);
   const compare = typeof period === 'number' && all.books >= 3 ? all : null;
   const periodLabel = period === 'all' ? 'Geral' : period === 'legado' ? 'Legado' : String(period);
   const isLegacy = period === 'legado';
 
   if (!all.books) {
-    return <Empty>Quando houver leituras terminadas, o perfil de leitor aparece aqui: ritmo, gêneros, notas, recordes…</Empty>;
+    return <Empty>Quando houver leituras terminadas, o perfil de leitor aparece aqui. Na aba Estante, você já pode acompanhar as movimentações dos livros.</Empty>;
   }
 
   const delta = (now: number, before: number | undefined, unit = '') => {
@@ -189,13 +195,7 @@ export function ReaderProfile() {
 
   return (
     <div className="stack lg">
-      <div className="chips scroll" role="group" aria-label="Período">
-        {(['all', ...years, ...(all.legacy ? ['legado'] : [])] as Period[]).map((y) => (
-          <button key={y} className={`chip ${period === y ? 'on' : ''}`} aria-pressed={period === y} onClick={() => setPeriod(y)}>
-            {y === 'all' ? 'Geral' : y === 'legado' ? 'Legado' : y}
-          </button>
-        ))}
-      </div>
+      <PeriodTags options={periodOptions} value={period} onChange={setPeriod} label="Período" />
 
       {period === 'all' && p.legacy > 0 && (
         <span className="tip">

@@ -1,0 +1,202 @@
+import { strict as assert } from 'node:assert';
+import { test, beforeEach } from 'node:test';
+import { LocalBackend, LOCAL_USERNAME } from '../src/lib/backend';
+import { baseline, eventTimestamp, initialEntry, eventMonth, markPreviousExits, newEvent, normalizePossession, possession, restoreEvents, shelfStats } from '../src/lib/shelfEvents';
+import type { Book, Reading } from '../src/lib/types';
+
+const book: Book = {
+  id: crypto.randomUUID(), title: 'Teste', author: null, isbn: null, cover_url: null, genres: [],
+  pages: null, status: 'lido', owned: true, current_page: null, notes: null, created_at: '2022-10-05T12:00:00Z'
+};
+const backend = new LocalBackend();
+const read = async () => (await backend.loadLibrary(LOCAL_USERNAME))!;
+let raw: string | null;
+beforeEach(() => {
+  raw = null;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: () => raw, setItem: (_: string, value: string) => { raw = value; } }
+  });
+});
+
+test('corrigir uma saída preserva a data e as movimentações manuais', async () => {
+  await backend.insertBooks([book]);
+  await backend.updateBook(book.id, { owned: false });
+  const exit = (await read()).shelf_events[1];
+  const manual = newEvent(book, 'sold', book.created_at);
+  await backend.addShelfEvent(manual);
+  for (const reason of ['vendido', null, 'doado'] as const) {
+    await backend.updateBook(book.id, { exit_reason: reason });
+  }
+  assert.deepEqual((await read()).shelf_events.slice(1), [{ ...exit, event_type: 'donated' }, manual]);
+  await backend.updateBook(book.id, { owned: true, exit_reason: null });
+  await backend.updateBook(book.id, { owned: false, exit_reason: 'vendido' });
+  const events = (await read()).shelf_events;
+  assert.deepEqual(events.map(e => e.event_type), ['added', 'donated', 'sold', 'acquired', 'sold']);
+  assert.equal(events.filter(e => e.current_exit).length, 1);
+});
+
+test('desejo adquirido no formulário gera uma entrada', async () => {
+  await backend.insertBooks([{ ...book, status: 'desejo', owned: false }]);
+  await backend.updateBook(book.id, { status: 'nao_lido', owned: true });
+  assert.deepEqual((await read()).shelf_events.map(e => e.event_type), ['acquired']);
+});
+
+test('restauração preserva IDs, ignora órfãos e permite dois eventos no mesmo mês', async () => {
+  const e = newEvent(book, 'added', book.created_at);
+  const other = newEvent(book, 'added', book.created_at);
+  const rows = [e, e, other, { ...other, id: 'orphan', book_id: 'missing' }];
+  const events = restoreEvents([book], [], rows);
+  await backend.restoreBooks([book], events);
+  const saved = (await read()).shelf_events;
+  assert.deepEqual(saved, [e, other]);
+  assert.deepEqual(restoreEvents([book], saved, rows), []);
+  assert.equal(baseline([book])[0].occurred_at, null);
+});
+
+test('edição, exclusão de evento e exclusão do livro', async () => {
+  const [added] = await backend.insertBooks([book]);
+  await backend.updateShelfEvent(added.id, { event_type: 'legacy', occurred_at: null });
+  assert.equal((await read()).shelf_events[0].event_type, 'legacy');
+  await backend.deleteShelfEvent(added.id);
+  assert.deepEqual((await read()).shelf_events, []);
+  assert.equal((await read()).books[0].owned, true);
+  await backend.addShelfEvent(added);
+  await backend.deleteBook(book.id);
+  assert.deepEqual((await read()).shelf_events, []);
+});
+
+test('migração não recria eventos apagados e vincula saídas antigas', async () => {
+  raw = JSON.stringify({ books: [book], shelf_baseline_version: 1, shelf_events: [] });
+  assert.deepEqual((await read()).shelf_events, []);
+  const old = { ...newEvent(book, 'sold', book.created_at), current_exit: undefined };
+  assert.equal(markPreviousExits([{ ...book, owned: false }], [old])[0].current_exit, true);
+  assert.equal(possession({ ...book, owned: false, status: 'desejo' }), 'desejo');
+});
+
+test('virada do ano em São Paulo, variação líquida e legado', () => {
+  const date = '2026-01-01T01:00:00Z';
+  assert.equal(eventMonth(date), '2025-12');
+  const events = [newEvent(book, 'added', date), newEvent(book, 'legacy', null), newEvent(book, 'sold', '2026-01-01T03:00:00Z')];
+  assert.equal(shelfStats(events, 2025).chartData[11].entries, 1);
+  assert.equal(shelfStats(events, 2025).net, 1);
+  assert.equal(shelfStats(events, 2026).net, -1);
+  assert.equal(shelfStats(events, 'all').net, 0);
+  assert.equal(shelfStats(events, 'all').counts.legacy, 1);
+});
+
+test('colocar um livro vendido nos desejos preserva a venda até a recompra', async () => {
+  await backend.insertBooks([book]);
+  await backend.updateBook(book.id, { owned: false, exit_reason: 'vendido' });
+  await backend.updateBook(book.id, normalizePossession({ status: 'desejo' }));
+  assert.equal(possession((await read()).books[0]), 'desejo');
+  await backend.updateBook(book.id, normalizePossession({ status: 'lido', owned: true }));
+  const data = await read();
+  assert.equal(data.books[0].exit_reason, null);
+  assert.deepEqual(data.shelf_events.map(e => e.event_type), ['added', 'sold', 'acquired']);
+});
+
+test('perfil distingue compras das demais entradas e separa os destinos', () => {
+  const entries = [newEvent(book, 'purchased', '2025-12-10T12:00:00Z'), newEvent(book, 'added', '2026-01-10T12:00:00Z')];
+  const stats = shelfStats([...entries, newEvent(book, 'donated', '2026-03-10T12:00:00Z'),
+    newEvent(book, 'sold', '2026-03-12T12:00:00Z'), newEvent(book, 'legacy', null)], 'all', '2026-04');
+  assert.equal(stats.counts.purchased, 1);
+  assert.equal(stats.incoming, 2);
+  assert.equal(stats.outgoing, 2);
+  assert.equal(stats.counts.donated, 1);
+  assert.equal(stats.net, 0);
+  assert.equal(stats.chartData[0].entries, 1);
+});
+
+test('perfil ignora movimentações futuras', () => {
+  const events = ['01', '03', '04', '07'].map(m => newEvent(book, 'purchased', `2026-${m}-10T12:00:00Z`));
+  const stats = shelfStats(events, 2026, '2026-05');
+  assert.equal(stats.incoming, 3);
+});
+
+test('presente é uma única entrada e convive com os registros antigos', async () => {
+  const gift = newEvent(book, 'gift', book.created_at);
+  const history = restoreEvents([book], [], [gift, gift]);
+  await backend.restoreBooks([book], history);
+  const saved = (await read()).shelf_events;
+  assert.equal(saved.length, 1);
+  const stats = shelfStats([...saved, newEvent(book, 'purchased', book.created_at)], 'all');
+  assert.equal(stats.counts.gift, 1);
+  assert.equal(stats.incoming, 2);
+  assert.equal(stats.chartData[0].entries, 2);
+  assert.equal(stats.net, 2);
+  await backend.updateShelfEvent(gift.id, {event_type: 'acquired', occurred_at: gift.occurred_at});
+  const edited = shelfStats((await read()).shelf_events, 'all');
+  assert.equal(edited.incoming, 1);
+  assert.equal(edited.counts.gift, 0);
+});
+
+test('entrada herda o instante do cadastro e pode ter data própria', () => {
+  const added = initialEntry(book, '')!;
+  assert.equal(added.occurred_at, book.created_at);
+  assert.equal(eventTimestamp(eventMonth(book.created_at), book.created_at), book.created_at);
+  const gift = initialEntry(book, 'gift', '2020-02')!;
+  assert.equal(gift.event_type, 'gift');
+  assert.equal(eventMonth(gift.occurred_at!), '2020-02');
+  assert.equal(eventTimestamp('2020-02'), '2020-02-01T12:00:00.000Z');
+  assert.equal(initialEntry({ ...book, owned: false }, ''), null);
+  assert.equal(initialEntry({ ...book, status: 'desejo' }, ''), null);
+});
+
+test('saldo geral parte do legado sem atribuir entradas ao ano atual', () => {
+  const initial = baseline([book, { ...book, id: 'segundo' }]);
+  const start = shelfStats(initial, 'all', '2026-12');
+  assert.equal(start.balance, 2);
+  assert.equal(start.chartData.length, 0);
+  const events = [...initial, newEvent(book, 'sold', '2026-04-15T12:00:00Z')];
+  const year = shelfStats(events, 2026, '2026-12');
+  assert.equal(year.counts.legacy, 0);
+  assert.equal(year.incoming, 0);
+  assert.equal(year.balance, -1);
+  const all = shelfStats(events, 'all', '2026-12');
+  assert.equal(all.balance, 1);
+  assert.equal(all.net, -1);
+  assert.equal(all.chartData[0].entries, 0);
+});
+
+const finished = (id: string, date: string | null): Reading => ({
+  id: crypto.randomUUID(), book_id: id, status: 'lido', finished_at: date, year: 2026,
+  started_at: null, rating: null, review: null, format: null, pages_read: null, created_at: book.created_at
+});
+
+test('releituras e venda do mesmo livro contam uma vez no fluxo', () => {
+  const stats = shelfStats([newEvent(book, 'sold', '2026-02-20T12:00:00Z')], 2026, '2026-03', [], [
+    finished(book.id, '2026-02-10'), finished(book.id, '2026-02-15'), finished('emprestado', '2026-02-16')
+  ]);
+  assert.equal(stats.flow, 1);
+  assert.equal(stats.finished, 1);
+  assert.equal(stats.overlap, 1);
+  assert.deepEqual(stats.ids, { entries: [], finished: [book.id], exits: [book.id] });
+  assert.deepEqual(stats.chartData[1].ids, stats.ids);
+  assert.equal(stats.chartData[1].flow, 1);
+  assert.equal(stats.chartData[1].finished, 1);
+});
+
+test('identifica compras pendentes, presentes e entradas sem origem', () => {
+  const pending = { ...book, status: 'nao_lido' as const };
+  const gift = { ...book, id: 'gift' };
+  const other = { ...book, id: 'other', owned: false };
+  const events = [initialEntry(pending, 'purchased', '2026-02')!, initialEntry(gift, 'gift', '2026-03')!,
+    newEvent(other, 'added', '2026-01-10T12:00:00Z'), newEvent(other, 'donated', '2026-02-02T12:00:00Z')];
+  const stats = shelfStats(events, 2026, '2026-03', [pending, gift, other], [finished(gift.id, null)]);
+  assert.equal(stats.incoming, 3);
+  assert.equal(stats.counts.purchased, 1);
+  assert.equal(stats.pendingPurchases, 1);
+  assert.deepEqual(stats.pending, [pending]);
+  assert.equal(stats.flow, 2);
+  assert.equal(stats.withoutMonth, 1);
+  assert.equal(stats.chartData[2].finished, 0);
+});
+
+test('comparação usa o mesmo intervalo do ano anterior', () => {
+  const events = ['2025-02', '2025-05', '2026-03'].map(m => initialEntry(book, 'gift', m)!);
+  const stats = shelfStats(events, 2026, '2026-04');
+  assert.equal(stats.previous?.gift, 1);
+  assert.equal(stats.counts.gift, 1);
+  assert.equal(stats.flow, 0);
+});

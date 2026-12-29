@@ -1,3 +1,7 @@
+import { EntryOriginField } from './EntryOrigin';
+import type { EntryOrigin } from '../lib/shelfEvents';
+import { ShelfDateFields } from './ShelfDateFields';
+import { eventMonth } from '../lib/shelfEvents';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { findBestCover } from '../lib/isbn';
 import type { Book, BookStatus, Reading } from '../lib/types';
@@ -11,6 +15,8 @@ import { DurationInput } from './ProgressTracker';
 const COMMON_GENRES = ['Romance', 'Fantasia', 'Ficção científica', 'Clássicos', 'Terror', 'Suspense', 'Mistério', 'Não ficção', 'Quadrinhos / mangá', 'Jovem adulto', 'Poesia', 'Biografia'];
 
 export interface BookFormResult {
+  origin: EntryOrigin;
+  entryDate?: string;
   book: Partial<Book> & { title: string };
   reading: Partial<Reading> | null;
 }
@@ -34,11 +40,16 @@ export function BookForm({
   const [cover, setCover] = useState(initial?.cover_url ?? '');
   const [genres, setGenres] = useState<string[]>(initial?.genres ?? []);
   const [genreText, setGenreText] = useState('');
+  const [entryDate, setEntryDate] = useState<string>();
+  const currentMonth = eventMonth(new Date().toISOString());
+  const [origin, setOrigin] = useState<EntryOrigin>('');
   const [owned, setOwned] = useState(initial?.owned ?? true);
   const [series, setSeries] = useState(initial?.series ?? '');
   const [seriesIndex, setSeriesIndex] = useState(initial?.series_index != null ? String(initial.series_index) : '');
   const [seriesTotal, setSeriesTotal] = useState(initial?.series_total != null ? String(initial.series_total) : '');
   const [status, setStatus] = useState<BookStatus>(initial?.status ?? 'nao_lido');
+  const showEntry = mode === 'create' && owned && status !== 'desejo';
+  const invalidDate = showEntry && !!entryDate && entryDate > currentMonth;
   const [registerReading, setRegisterReading] = useState(true);
   const [draft, setDraft] = useState<ReadingDraft>(() => draftFrom());
   const [lendoFormat, setLendoFormat] = useState<Reading['format']>(null);
@@ -99,7 +110,7 @@ export function BookForm({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || invalidDate) return;
     setBusy(true);
     const pendingGenre = genreText.trim();
     const book: BookFormResult['book'] = {
@@ -109,7 +120,7 @@ export function BookForm({
       isbn: isbn.trim() || null,
       cover_url: cover.trim() || null,
       genres: pendingGenre && !genres.includes(pendingGenre) ? [...genres, pendingGenre] : genres,
-      owned: status === 'desejo' ? false : owned
+      ...(mode === 'create' ? { owned: status !== 'desejo' && owned } : {})
     };
     // só manda os campos de saga se forem usados (ou se o livro já tinha saga e foi limpo)
     if (series.trim() || initial?.series) {
@@ -143,7 +154,7 @@ export function BookForm({
       }
     }
     try {
-      await onSubmit({ book, reading });
+      await onSubmit({ book, reading, origin: showEntry ? origin : '', entryDate: showEntry ? entryDate : undefined });
     } catch {
       setBusy(false);
     }
@@ -285,11 +296,18 @@ export function BookForm({
         </div>
       )}
 
-      {status !== 'desejo' && (
+      {mode === 'create' && status !== 'desejo' && (
         <label className="row" style={{ gap: 10, fontWeight: 700 }}>
           <input type="checkbox" checked={owned} onChange={(e) => setOwned(e.target.checked)} style={{ width: 20, height: 20 }} />
           Está na minha estante (tenho o livro)
         </label>
+      )}
+
+      {showEntry && (
+        <div className="stack">
+          <ShelfDateFields label="Data de entrada na estante" value={entryDate ?? currentMonth} onChange={setEntryDate} />
+          <EntryOriginField value={origin} onChange={setOrigin} />
+        </div>
       )}
 
       {mode === 'create' && status === 'lendo' && (
@@ -349,7 +367,7 @@ export function BookForm({
         </div>
       )}
 
-      <button className="btn btn-primary btn-block" disabled={busy || !title.trim()} style={{ minHeight: 54 }}>
+      <button className="btn btn-primary btn-block" disabled={busy || !title.trim() || invalidDate} style={{ minHeight: 54 }}>
         <Icon name="shelf" size={20} />
         {busy ? 'Salvando…' : submitLabel}
       </button>

@@ -1,0 +1,65 @@
+.story-summary {
+  position: relative;
+  padding: 12px 118px 12px 16px;
+  background: var(--sage-l);
+  border-radius: 16px;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.story-plants {
+  position: absolute;
+  right: 14px;
+  width: 92px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: auto;
+  max-height: calc(100% - 10px);
+}
+.story-summary strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--moss-d);
+  font: 600 clamp(16px, 1.8vw, 18px)/1.25 var(--serif);
+  text-wrap: balance;
+}
+.story-row {
+  display: grid; grid-template-columns: 106px 1fr; width: 100%; align-items: center;
+  background: none; border: 0; padding: 0; text-align: left; font: inherit;
+  color: var(--ink); cursor: pointer;
+}
+.story-row:disabled { cursor: default; opacity: 1; color: var(--ink-2); }
+.story-label { display: flex; align-items: center; flex-wrap: wrap; gap: 0 5px; font-size: 14px; }
+.story-label b { width: 100%; font: 700 24px/1.15 var(--serif); }
+.story-label svg { color: var(--moss); }
+.story-row[aria-expanded=true] svg { transform: rotate(180deg); }
+.story-row:is([aria-expanded=true], :enabled:hover) .story-label { color: var(--moss); text-decoration: underline; text-underline-offset: 3px; }
+.story-books {
+  display: flex; align-items: flex-end; height: 68px; gap: .75%; padding: 0 4% 7px;
+  background: var(--wall); position: relative; border-inline: 5px solid var(--frame);
+  box-shadow: inset 0 6px 10px rgba(92, 61, 38, .16);
+}
+.story-books::after {
+  content: ''; position: absolute; inset: auto 0 0; height: 5px;
+  background: var(--plank); border-top: 2px solid var(--plank-edge);
+}
+.story-row:first-child .story-books { border-radius: 10px 10px 0 0; border-top: 5px solid var(--frame); }
+.story-row:last-child .story-books { border-radius: 0 0 10px 10px; overflow: hidden; }
+.story-books .spine { padding: 6px 0 5px; min-width: 2px; pointer-events: none; }
+.story-books .band { background: currentColor; opacity: .65; }
+.story-titles { display: grid; max-height: 210px; overflow: auto; font-size: 14px; }
+.story-titles > * { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.story-titles a { color: var(--moss-d); }
+@media (max-width: 480px) {
+  .story-summary { padding: 12px 14px; }
+  .story-plants {
+    position: static;
+    transform: none;
+    float: right;
+    width: 68px;
+    margin: 0 -5px 2px 6px;
+  }
+  .story-row { grid-template-columns: 86px 1fr; }
+  .story-label { font-size: 13px; }
+}

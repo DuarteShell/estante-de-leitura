@@ -1,3 +1,4 @@
+import { baseline } from '../lib/shelfEvents';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icon';
@@ -161,8 +162,9 @@ export default function Import() {
     const okBooks = new Set([...haveBooks, ...books.map((b) => b.id)]);
     const readings = backup.readings.filter((r) => !haveReadings.has(r.id) && okBooks.has(r.book_id));
     const quotes = backup.quotes.filter((q) => !haveQuotes.has(q.id) && okBooks.has(q.book_id));
+    const shelfEvents = backup.shelf_events ?? baseline(books);
     try {
-      await lib.importBatch(books, readings, quotes);
+      await lib.importBatch(books, readings, quotes, shelfEvents);
       if (backup.profile) {
         const { display_name, site_title, bio, annual_goal } = backup.profile;
         await lib.saveProfile({ display_name, site_title, bio, annual_goal });

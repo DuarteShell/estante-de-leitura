@@ -1,6 +1,7 @@
+import { type EntryOrigin, isExit, markPreviousExits, migrateShelf, initialEntry, normalizePossession, restoreEvents, shelfVersion } from '../lib/shelfEvents';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { backend, type PublicShelf } from '../lib/backend';
-import type { Book, BookStatus, LibraryData, Profile, Quote, Reading } from '../lib/types';
+import type { Book, BookStatus, LibraryData, Profile, Quote, Reading, ShelfEvent } from '../lib/types';
 import { nameCase, normalizeBookNames, nowIso, titleCase, todayIso, uid } from '../lib/util';
 import { resetProgressPatch } from '../lib/progress';
 
@@ -33,7 +34,7 @@ interface Ctx extends LibraryData {
   listPublic: () => Promise<PublicShelf[]>;
   signOut: () => Promise<void>;
   saveProfile: (p: Partial<Profile>) => Promise<void>;
-  addBook: (b: NewBook, reading?: NewReading | null) => Promise<string>;
+  addBook: (b: NewBook, reading?: NewReading | null, origin?: EntryOrigin, entryDate?: string) => Promise<string>;
   updateBook: (id: string, patch: Partial<Book>) => Promise<void>;
   deleteBook: (id: string) => Promise<void>;
   /** ordem manual da estante (todos os ids, na ordem) */
@@ -46,7 +47,10 @@ interface Ctx extends LibraryData {
   finishReading: (bookId: string, data: NewReading) => Promise<void>;
   addQuote: (bookId: string, text: string, page: number | null) => Promise<void>;
   deleteQuote: (id: string) => Promise<void>;
-  importBatch: (books: Book[], readings: Reading[], quotes?: Quote[]) => Promise<void>;
+  deleteShelfEvent: (id: string) => Promise<void>;
+  addShelfEvent: (event: ShelfEvent) => Promise<void>;
+  updateShelfEvent: (id: string, patch: Pick<ShelfEvent, 'event_type' | 'occurred_at'>) => Promise<void>;
+  importBatch: (books: Book[], readings: Reading[], quotes?: Quote[], shelfEvents?: ShelfEvent[]) => Promise<void>;
   uploadCover: (file: File) => Promise<string>;
   displayName: string;
   siteTitle: string;
@@ -62,7 +66,10 @@ const CACHE_PREFIX = 'estante:cache:v1:';
 function readCache(username: string): LibraryData | null {
   try {
     const raw = localStorage.getItem(CACHE_PREFIX + username);
-    return raw ? (JSON.parse(raw) as LibraryData) : null;
+    if (!raw) return null;
+    const data = JSON.parse(raw) as LibraryData;
+    migrateShelf(data);
+    return data;
   } catch {
     return null;
   }
@@ -116,7 +123,7 @@ export const makeReading = (bookId: string, r: NewReading): Reading => ({
 });
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
-  const empty: LibraryData = { profile: null, books: [], readings: [], quotes: [] };
+  const empty: LibraryData = { profile: null, books: [], readings: [], quotes: [], shelf_events: [], shelf_baseline_version: shelfVersion };
   const [data, setData] = useState<LibraryData>(empty);
   const [authReady, setAuthReady] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
@@ -273,8 +280,13 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       run(async () => {
         if (patch.title != null) patch = { ...patch, title: titleCase(patch.title) };
         if (patch.author) patch = { ...patch, author: nameCase(patch.author) || null };
-        await backend.updateBook(id, patch);
-        patchState((d) => ({ ...d, books: d.books.map((b) => (b.id === id ? { ...b, ...patch } : b)) }));
+        patch = normalizePossession(patch);
+        const events = await backend.updateBook(id, patch);
+        patchState((d) => ({
+          ...d,
+          books: d.books.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+          shelf_events: events ? [...d.shelf_events.filter(e => e.book_id !== id), ...events] : d.shelf_events
+        }));
       }),
     [run]
   );
@@ -332,13 +344,16 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           setMe(profile);
           patchState((d) => (d.profile?.id === profile.id ? { ...d, profile } : d));
         }),
-      addBook: (b, reading) =>
+      addBook: (b, reading, origin = '', entryDate) =>
         run(async () => {
           const book = makeBook(b);
-          await backend.insertBooks([book]);
+          const entry = initialEntry(book, origin, entryDate);
+          const shelfEvents = entry ? [entry] : [];
+          // A operação grava livro e entrada juntos, sem duplicar o evento automático.
+          await backend.restoreBooks([book], shelfEvents);
           const readings: Reading[] = reading ? [makeReading(book.id, reading)] : [];
           if (readings.length) await backend.insertReadings(readings);
-          patchState((d) => ({ ...d, books: [...d.books, book], readings: [...d.readings, ...readings] }));
+          patchState((d) => ({ ...d, books: [...d.books, book], readings: [...d.readings, ...readings], shelf_events: [...d.shelf_events, ...shelfEvents] }));
           return book.id;
         }),
       updateBook,
@@ -348,6 +363,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           patchState((d) => ({
             ...d,
             books: d.books.filter((b) => b.id !== id),
+            shelf_events: d.shelf_events.filter(e => e.book_id !== id),
             readings: d.readings.filter((r) => r.book_id !== id),
             quotes: d.quotes.filter((q) => q.book_id !== id)
           }));
@@ -435,16 +451,43 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           await backend.deleteQuote(id);
           patchState((d) => ({ ...d, quotes: d.quotes.filter((q) => q.id !== id) }));
         }),
-      importBatch: (books, readings, quotes = []) =>
+      deleteShelfEvent: (id) =>
         run(async () => {
-          if (books.length) await backend.insertBooks(books);
+          await backend.deleteShelfEvent(id);
+          patchState(d => ({ ...d, shelf_events: d.shelf_events.filter(e => e.id !== id) }));
+        }),
+      addShelfEvent: (event) =>
+        run(async () => {
+          await backend.addShelfEvent(event);
+          patchState((d) => ({ ...d, shelf_events: [...d.shelf_events, event] }));
+        }),
+      updateShelfEvent: (id, patch) =>
+        run(async () => {
+          const changes = isExit(patch.event_type) ? patch : { ...patch, current_exit: false };
+          await backend.updateShelfEvent(id, changes);
+          patchState((d) => ({
+            ...d,
+            shelf_events: d.shelf_events.map((event) => (event.id === id ? { ...event, ...changes } : event))
+          }));
+        }),
+      importBatch: (books, readings, quotes = [], shelfEvents) =>
+        run(async () => {
+          const current = dataRef.current;
+          let addedEvents: ShelfEvent[];
+          if (shelfEvents !== undefined) {
+            addedEvents = restoreEvents([...current.books, ...books], current.shelf_events, markPreviousExits(books, shelfEvents));
+            await backend.restoreBooks(books, addedEvents);
+          } else {
+            addedEvents = books.length ? await backend.insertBooks(books) : [];
+          }
           if (readings.length) await backend.insertReadings(readings);
           if (quotes.length) await backend.insertQuotes(quotes);
           patchState((d) => ({
             ...d,
             books: [...d.books, ...books],
             readings: [...d.readings, ...readings],
-            quotes: [...d.quotes, ...quotes]
+            quotes: [...d.quotes, ...quotes],
+            shelf_events: [...d.shelf_events, ...addedEvents]
           }));
         }),
       uploadCover: (file) => run(() => backend.uploadCover(file))

@@ -1,3 +1,4 @@
+import { ShelfEvolution } from '../components/ShelfEvolution';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PinInput } from '../components/PinInput';
@@ -20,7 +21,24 @@ export default function Profile() {
   const [newPin2, setNewPin2] = useState('');
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('aba') === 'conta' ? 'conta' : 'leitor';
+  const requested = params.get('aba');
+  const tab = requested === 'estante' ? 'estante' : canEdit && requested === 'conta' ? 'conta' : 'leitor';
+  const tabs = (
+    <div className="seg" role="tablist" aria-label="Seções do perfil">
+      <button role="tab" aria-selected={tab === 'leitor'} className={tab === 'leitor' ? 'on' : ''} onClick={() => setParams({}, { replace: true })}>
+        Perfil de leitor
+      </button>
+      <button role="tab" aria-selected={tab === 'estante'} className={tab === 'estante' ? 'on' : ''} onClick={() => setParams({ aba: 'estante' }, { replace: true })}>
+        Estante
+      </button>
+      {canEdit && (
+        <button role="tab" aria-selected={tab === 'conta'} className={tab === 'conta' ? 'on' : ''} onClick={() => setParams({ aba: 'conta' }, { replace: true })}>
+          Conta e dados
+        </button>
+      )}
+    </div>
+  );
+  const stats = tab === 'estante' ? <ShelfEvolution key={profile?.id} /> : <ReaderProfile />;
   const shareUrl = `${window.location.origin}${window.location.pathname}#/u/${profile?.username ?? ''}`;
 
   useEffect(() => {
@@ -44,7 +62,8 @@ export default function Profile() {
         <span className="small muted">
           {displayName} tem <b>{books.filter((b) => b.owned && b.status !== 'desejo').length}</b> livros na estante e já leu <b>{books.filter((b) => b.status === 'lido').length}</b>.
         </span>
-        <ReaderProfile />
+        {tabs}
+        {stats}
         {!lib.me && (
           <div className="row wrap" style={{ justifyContent: 'center' }}>
             <Link to="/criar" className="btn btn-primary">
@@ -64,23 +83,14 @@ export default function Profile() {
       <header className="page-head">
         <div>
           <h1>Perfil</h1>
-          <p className="sub" style={{ margin: 0 }}>{tab === 'leitor' ? 'Como você lê, em números' : 'Seu nome, meta e backup'}</p>
+          <p className="sub" style={{ margin: 0 }}>{tab === 'estante' ? 'Como sua coleção muda com o tempo' : tab === 'leitor' ? 'Como você lê, em números' : 'Seu nome, meta e backup'}</p>
         </div>
         <PottedPlant />
       </header>
 
-      <div className="seg" role="tablist" aria-label="Seções do perfil">
-        <button role="tab" aria-selected={tab === 'leitor'} className={tab === 'leitor' ? 'on' : ''} onClick={() => setParams({}, { replace: true })}>
-          Perfil de leitor
-        </button>
-        <button role="tab" aria-selected={tab === 'conta'} className={tab === 'conta' ? 'on' : ''} onClick={() => setParams({ aba: 'conta' }, { replace: true })}>
-          Conta e dados
-        </button>
-      </div>
+      {tabs}
 
-      {tab === 'leitor' ? (
-        <ReaderProfile />
-      ) : (
+      {tab !== 'conta' ? stats : (
         <>
 
           <form

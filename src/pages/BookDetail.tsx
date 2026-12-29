@@ -1,3 +1,5 @@
+import { ShelfEventDateModal } from '../components/ShelfEventDateModal';
+import { eventLabels, newEvent } from '../lib/shelfEvents';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BookForm } from '../components/BookForm';
@@ -7,7 +9,7 @@ import { ReadingModal } from '../components/ReadingForm';
 import { ProgressTracker } from '../components/ProgressTracker';
 import { progressMode } from '../lib/progress';
 import { ChipGroup, Cover, Empty, FORMAT_OPTIONS, FormatPill, HeartInput, Modal, STATUS_OPTIONS, Fav, StarInput, Stars, StatusPill } from '../components/ui';
-import type { BookStatus, Reading, ReadingFormat } from '../lib/types';
+import type { BookExitReason, BookStatus, Reading, ReadingFormat, ShelfEvent } from '../lib/types';
 import { fmtDate, readingYear, seriesBooks, seriesPosition, seriesTotal } from '../lib/util';
 import { STATUS_DOT } from '../lib/types';
 import { useLibrary } from '../store/library';
@@ -20,14 +22,22 @@ type Dialog =
   | { kind: 'legacy-rating' }
   | { kind: 'add-reading' }
   | { kind: 'edit-reading'; reading: Reading }
+  | { kind: 'shelf-date'; event: ShelfEvent }
+  | { kind: 'add-shelf-event'; missingExit?: 'sold' | 'donated' }
   | { kind: 'start' }
   | { kind: 'delete' };
+
+function eventDateLabel(timestamp: string) {
+  return new Date(timestamp).toLocaleDateString('pt-BR', {
+    month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo'
+  });
+}
 
 export default function BookDetail() {
   const { id } = useParams();
   const nav = useNavigate();
   const lib = useLibrary();
-  const { books, readings, quotes, canEdit, base } = lib;
+  const { books, readings, quotes, shelf_events, canEdit, base } = lib;
   const book = books.find((b) => b.id === id);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [page, setPage] = useState('');
@@ -61,8 +71,15 @@ export default function BookDetail() {
   const lastRating = mine.find((r) => r.rating != null)?.rating ?? null;
   const isFavorite = mine.some((r) => r.favorite);
   const bookQuotes = quotes.filter((q) => q.book_id === book.id);
+  const bookShelfEvents = shelf_events
+    .filter((event) => event.book_id === book.id)
+    .sort((a, b) => (b.occurred_at ?? '').localeCompare(a.occurred_at ?? ''));
   const pct = book.pages && book.current_page ? Math.min(100, Math.round((book.current_page / book.pages) * 100)) : 0;
   const mode = progressMode(active?.format);
+  const ownership = book.owned ? 'na_estante' : book.exit_reason ?? 'fora';
+
+  const missingExit = !book.owned && book.exit_reason && !bookShelfEvents.some(e => e.current_exit)
+    ? (book.exit_reason === 'vendido' ? 'sold' : 'donated') : undefined;
 
   const onStatus = async (s: BookStatus) => {
     if (s === book.status) return;
@@ -138,7 +155,11 @@ export default function BookDetail() {
         </span>
         <div className="row wrap" style={{ justifyContent: 'center', gap: 6 }}>
           <StatusPill status={book.status} legacy={isLegacy} />
-          {book.owned && book.status !== 'desejo' && <span className="pill brown">Na estante</span>}
+          {book.status !== 'desejo' && (book.owned || book.exit_reason) && (
+            <span className="pill brown">
+              {book.owned ? 'Na estante' : book.exit_reason === 'vendido' ? 'Vendido' : book.exit_reason === 'doado' ? 'Doado' : ''}
+            </span>
+          )}
           {book.genres.map((g) => (
             <span key={g} className="pill">
               {g}
@@ -156,13 +177,59 @@ export default function BookDetail() {
       {seriesSection()}
 
       {canEdit && (
-        <section className="stack">
-          <ChipGroup scroll soft label="Status do livro" value={book.status} onChange={onStatus} options={STATUS_OPTIONS} />
-          {book.status !== 'desejo' && (
-            <label className="row small" style={{ gap: 8, fontWeight: 700 }}>
-              <input type="checkbox" checked={book.owned} onChange={(e) => lib.updateBook(book.id, { owned: e.target.checked })} />
-              Está na minha estante (tenho o livro)
-            </label>
+        <ChipGroup scroll soft label="Status do livro" value={book.status} onChange={onStatus} options={STATUS_OPTIONS} />
+      )}
+
+      {(bookShelfEvents.length > 0 || (canEdit && book.status !== 'desejo')) && (
+        <section className="card stack">
+          {canEdit && book.status !== 'desejo' && (
+            <>
+              <label className="field small shelf-select">
+                <span>Situação na estante</span>
+                <select
+                  className="select"
+                  value={ownership}
+                  onChange={(e) => {
+                    const value = e.target.value as 'na_estante' | 'fora' | BookExitReason;
+                    void lib.updateBook(book.id, {
+                      owned: value === 'na_estante',
+                      exit_reason: value === 'vendido' || value === 'doado' ? value : null
+                    });
+                  }}
+                >
+                  <option value="na_estante">Tenho o livro na estante</option>
+                  <option value="vendido">Vendi</option>
+                  <option value="doado">Doei</option>
+                  <option value="fora">Não tenho</option>
+                </select>
+                <Icon name="down" size={20} stroke={2.2} />
+              </label>
+              <span className="tiny muted">Ao mudar a situação, a estante registra a data automaticamente. Use o lápis para corrigir a data.</span>
+              {missingExit && (
+                <button className="btn btn-sm" onClick={() => setDialog({ kind: 'add-shelf-event', missingExit })}>
+                  {missingExit === 'sold' ? 'Informar data da venda' : 'Informar data da doação'}
+                </button>
+              )}
+            </>
+          )}
+          {bookShelfEvents.length > 0 && <span className="eyebrow">Histórico da estante</span>}
+          {bookShelfEvents.map((event) => (
+            <div key={event.id} className="row">
+              <div className="stack grow" style={{ gap: 2 }}>
+                <b className="small">{eventLabels[event.event_type]}</b>
+                <span className="tiny muted">{event.occurred_at ? eventDateLabel(event.occurred_at) : 'Sem data · acervo inicial'}</span>
+              </div>
+              {canEdit && (
+                <button className="icon-btn" style={{ width: 38, height: 38 }} onClick={() => setDialog({ kind: 'shelf-date', event })} aria-label={`Editar movimentação: ${eventLabels[event.event_type]}`}>
+                  <Icon name="edit" size={16} />
+                </button>
+              )}
+            </div>
+          ))}
+          {canEdit && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setDialog({ kind: 'add-shelf-event' })}>
+              + Registrar movimentação anterior
+            </button>
           )}
         </section>
       )}
@@ -460,11 +527,29 @@ export default function BookDetail() {
         </Modal>
       )}
 
+      {dialog?.kind === 'shelf-date' && (
+        <ShelfEventDateModal
+          event={dialog.event}
+          onClose={() => setDialog(null)}
+          allowLegacy={!bookShelfEvents.some(e => e.event_type === 'legacy' && e.id !== dialog.event.id)}
+          onDelete={() => lib.deleteShelfEvent(dialog.event.id)}
+          onSave={(event_type, occurred_at) => lib.updateShelfEvent(dialog.event.id, { event_type, occurred_at })}
+        />
+      )}
+
+      {dialog?.kind === 'add-shelf-event' && (
+        <ShelfEventDateModal
+          onClose={() => setDialog(null)}
+          missingExit={dialog.missingExit}
+          onSave={(type, date) => lib.addShelfEvent({ ...newEvent(book, type, date), current_exit: !!dialog.missingExit })}
+        />
+      )}
+
       {dialog?.kind === 'delete' && (
         <Modal title="Remover livro?" onClose={() => setDialog(null)}>
           <div className="stack">
             <p className="small" style={{ margin: 0 }}>
-              “{book.title}” e todas as leituras e citações dele serão apagados. Não dá pra desfazer.
+              “{book.title}” e todas as suas leituras, citações e movimentações serão apagados. Não dá pra desfazer.
             </p>
             <button
               className="btn btn-block"

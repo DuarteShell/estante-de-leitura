@@ -99,13 +99,23 @@ npm run test:import -- caminho/arquivo.csv
 ```
 profiles   @usuário (login e link), nome, nome do site, frase, meta anual, pública/privada
 books      livro na estante: título, autor, ISBN, capa, gêneros, páginas,
-           status (nao_lido | lendo | lido | abandonado | desejo), tenho?, página atual, anotações
+           status (nao_lido | lendo | lido | abandonado | desejo), tenho?, venda/doação, página atual, anotações
 readings   cada leitura de um livro: status, início, término, ano (se não lembrar a data),
            nota 0–5 (meia estrela), formato (físico | kindle | audiobook), resenha
 quotes     citações com página
+shelf_events acervo inicial sem data (legado) e entradas, aquisições, vendas e doações posteriores
 ```
 
 Um livro com status `lido` e nenhuma leitura registrada é uma **leitura legado**. As estatísticas por ano usam as leituras.
+Ao cadastrar um livro que você possui, o mês e o ano de entrada vêm preenchidos automaticamente. Você pode ajustá-los antes de salvar ou pelo lápis no histórico. Na ficha do livro, use **Situação na estante** para registrar automaticamente uma entrada ou saída. Se corrigir o motivo da saída, a data original será mantida. Em **Histórico da estante**, você pode registrar, editar ou excluir movimentações sem mudar a posse atual nem as leituras. Para informar a aquisição de um exemplar legado, edite o evento e escolha o mês e o ano. A exclusão do livro também apaga seu histórico.
+
+O **Perfil → Estante** abre no ano atual. Em **Geral**, o saldo começa pelo acervo legado, soma as entradas e desconta as saídas. Os gráficos anuais consideram apenas movimentações com data. O fluxo conta uma vez cada livro da estante lido ou retirado no período. Releituras e saídas do mesmo título não duplicam esse total. Leituras com apenas o ano informado entram no total anual. A lista de pendências mostra os livros cuja última entrada ocorreu no período e que continuam na estante sem o status de lido.
+
+No cadastro ou na edição de uma entrada, informe a origem **Compra** ou **Presente** se souber. Os demais registros ficam em **Origem não informada**. A comparação anual usa os mesmos meses do ano anterior quando há histórico disponível.
+
+As estatísticas usam o horário de São Paulo. A variação líquida é o total de entradas menos o de saídas. O backup JSON preserva as movimentações. Ao restaurar um backup antigo sem histórico, os novos livros que você possui entram como legado sem data.
+
+No Supabase, execute novamente `supabase/schema.sql` antes de publicar esta versão. Para testar as regras da estante localmente, rode `npm run test:shelf`.
 
 ## Estrutura
 

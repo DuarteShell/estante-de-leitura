@@ -208,8 +208,8 @@ export default function AddBook() {
               mode="create"
               initial={draft.data}
               submitLabel={startStatus === 'desejo' ? 'Salvar nos desejos' : 'Colocar na estante'}
-              onSubmit={async ({ book, reading }) => {
-                const id = await addBook(book, reading);
+              onSubmit={async ({ book, reading, origin, entryDate }) => {
+                const id = await addBook(book, reading, origin, entryDate);
                 notify(book.status === 'desejo' ? 'Adicionado à lista de desejos' : 'Livro na estante!');
                 nav(`${base}/livro/${id}`, { replace: true });
               }}

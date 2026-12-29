@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import type { Book, LibraryData, Quote, Reading } from './types';
+import type { Book, LibraryData, Quote, Reading, ShelfEvent } from './types';
 import { FORMAT_SHORT, STATUS_LABEL } from './types';
 import { downloadFile, todayIso } from './util';
 
@@ -11,6 +11,7 @@ export interface Backup {
   books: Book[];
   readings: Reading[];
   quotes: Quote[];
+  shelf_events?: ShelfEvent[];
 }
 
 export function exportJson(d: LibraryData) {
@@ -21,7 +22,8 @@ export function exportJson(d: LibraryData) {
     profile: d.profile,
     books: d.books.map(({ user_id: _u, ...b }) => b),
     readings: d.readings.map(({ user_id: _u, ...r }) => r),
-    quotes: d.quotes.map(({ user_id: _u, ...q }) => q)
+    quotes: d.quotes.map(({ user_id: _u, ...q }) => q),
+    shelf_events: (d.shelf_events ?? []).map(({ user_id: _u, ...e }) => e)
   };
   downloadFile(`estante-backup-${todayIso()}.json`, JSON.stringify(backup, null, 2), 'application/json');
 }
@@ -37,6 +39,7 @@ export function exportCsv(d: LibraryData) {
       Autor: b.author ?? '',
       Status: STATUS_LABEL[b.status],
       'Tenho o livro': b.owned ? 'Sim' : 'Não',
+      'Saída da estante': b.exit_reason === 'vendido' ? 'Vendido' : b.exit_reason === 'doado' ? 'Doado' : '',
       Gênero: b.genres.join(', '),
       Saga: b.series ?? '',
       'Nº na saga': b.series_index ?? '',
