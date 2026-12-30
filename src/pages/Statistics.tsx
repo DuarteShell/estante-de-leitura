@@ -12,7 +12,7 @@ export default function Statistics() {
 
   return (
     <div className="page">
-      <header className="page-head">
+      <header className="page-head statistics-head">
         <div>
           <h1>Estatísticas</h1>
           <p className="sub">{shelf ? 'Como a coleção muda com o tempo' : 'Hábitos de leitura em números'}</p>

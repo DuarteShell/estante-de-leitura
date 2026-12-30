@@ -5,7 +5,7 @@ import { test, beforeEach } from 'node:test';
 import { appendQueueDate, queueChanges, readingQueue } from '../src/lib/readingQueue';
 import { LocalBackend, LOCAL_USERNAME } from '../src/lib/backend';
 import { booksWithCurrentExits, canReadNext, isOwned, matchesShelfFilter, isArchived, baseline, eventTimestamp, initialEntry, eventMonth, markPreviousExits, newEvent, normalizePossession, possession, restoreEvents, shelfStats } from '../src/lib/shelfEvents';
-import { shelfInsights, yearStats } from '../src/lib/stats';
+import { readerProfile, shelfInsights, yearStats } from '../src/lib/stats';
 import type { Book, Reading } from '../src/lib/types';
 
 const book: Book = {
@@ -449,4 +449,45 @@ test('o progresso conta somente leituras concluídas do ano e permite superar 10
   assert.deepEqual(goalProgress(2, count, new Date(2027, 5, 30)), {
     pct: 150, left: 0, perMonth: 0, behind: 0, projection: 6
   });
+});
+
+test('perfil separa favoritos, avaliações e releituras por período', () => {
+  const books = [
+    { ...book, genres: ['Fantasia', 'Fantasy', 'Romance'] },
+    { ...book, id: 'b', genres: ['Fantasia'] },
+    { ...book, id: 'c', genres: ['Romance'] }
+  ];
+  const readings = [
+    { ...finished(book.id, '2026-01-10'), rating: 5, favorite: true },
+    { ...finished(book.id, '2026-04-01'), rating: 4.5, favorite: true },
+    { ...finished('b', '2026-02-05'), rating: 0 },
+    { ...finished('c', null), year: null, favorite: true }
+  ];
+  const year = readerProfile(2026, books, readings);
+  assert.equal(year.identity.title, 'Histórias de reencontro');
+  assert.deepEqual(year.favorites, [books[0]]);
+  assert.deepEqual(year.lovedGenres, [{ name: 'Fantasia', average: 9.5 / 3, rated: 3, favorites: 1 }]);
+  const legacy = readerProfile('legado', books, readings);
+  assert.deepEqual(legacy.favorites, [books[2]]);
+  assert.deepEqual(legacy.lovedGenres, []);
+  assert.equal(legacy.identity.title, 'Primeiras páginas');
+  assert.equal(readerProfile('all', books, readings).favorites.length, 2);
+});
+
+test('recordes distinguem duração, ritmo médio e mês com mais conclusões', () => {
+  const books = ['a', 'b', 'c', 'd'].map(id => ({ ...book, id, pages: 100 }));
+  const readings: Reading[] = [
+    { ...finished('a', '2026-01-10'), started_at: '2026-01-10' },
+    { ...finished('b', '2026-01-15'), started_at: '2026-01-14', pages_read: 350 },
+    { ...finished('c', '2026-03-01'), started_at: '2026-03-01', pages_read: 600, format: 'audiobook' },
+    finished('d', '2026-03-02')
+  ];
+  const { records } = readerProfile(2026, books, readings);
+  assert.equal(records.fastest?.days, 1);
+  assert.deepEqual(records.bestPace, { book: books[1], pagesPerDay: 175 });
+  assert.deepEqual(records.bestMonth, { month: '2026-03', count: 2 });
+  const legacy = readerProfile('legado', books, []).records;
+  assert.equal(legacy.bestPace, null);
+  assert.equal(legacy.bestMonth, null);
+  assert.equal(readerProfile(2026, books, readings.slice(2, 3)).records.bestMonth, null);
 });

@@ -1,3 +1,5 @@
+import '../styles/readerProfile.css';
+import { PottedPlant, Vine } from './Decor';
 import { Tile, Columns } from './ProfileCharts';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -5,8 +7,8 @@ import { availableYears, readerProfile, SIZE_LABELS, type AxisKey, type Period, 
 import { FORMAT_SHORT, type Book, type ReadingFormat } from '../lib/types';
 import { fmtNum, fmtRating, readingYear } from '../lib/util';
 import { useLibrary } from '../store/library';
-import { Icon } from './Icon';
-import { ChipGroup, Cover, Empty } from './ui';
+import { Icon, type IconName } from './Icon';
+import { ChipGroup, Cover, Empty, Fav } from './ui';
 
 /** cor do período escolhido (destaque) e do histórico geral (comparação, só contorno) */
 const C_MAIN = '#4F6B47';
@@ -123,13 +125,15 @@ function PeriodTags<T extends string | number>({
   );
 }
 
-function Record({ label, book, detail, base }: { label: string; book?: Pick<Book, 'id' | 'title' | 'cover_url'>; detail: string; base: string }) {
+function Record({ label, book, title, icon, detail, base }: {
+  label: string; title?: string; icon?: IconName; book?: Pick<Book, 'id' | 'title' | 'cover_url'>; detail: string; base: string }) {
   const body = (
     <>
       {book && <Cover book={book} width={40} />}
+      {icon && <span className="rec-icon"><Icon name={icon} /></span>}
       <div className="stack grow" style={{ gap: 2 }}>
         <span className="eyebrow">{label}</span>
-        {book && <span className="rec-t">{book.title}</span>}
+        {(book || title) && <span className="rec-t">{book?.title ?? title}</span>}
         <span className="small muted">{detail}</span>
       </div>
     </>
@@ -181,6 +185,9 @@ export function ReaderProfile() {
   const activeAxis = active ? p.axes.find((a) => a.key === active)! : null;
   const cmpAxis = active && compare ? compare.axes.find((a) => a.key === active)! : null;
   const r = p.records;
+  const monthLabel = r.bestMonth && new Date(r.bestMonth.month + '-01T12:00:00').toLocaleDateString('pt-BR', {
+    month: 'long', year: period === 'all' ? 'numeric' : undefined
+  });
   const topGenres = p.genres.slice(0, 6);
   const otherGenres = p.genres.slice(6).reduce((a, g) => a + g.n, 0);
   const ratedCount = p.ratings.reduce((a, b) => a + b, 0);
@@ -194,7 +201,7 @@ export function ReaderProfile() {
   const yearCols = p.byYear.slice(-12);
 
   return (
-    <div className="stack lg">
+    <div className="stack lg reader-profile">
       <PeriodTags options={periodOptions} value={period} onChange={setPeriod} label="Período" />
 
       {period === 'all' && p.legacy > 0 && (
@@ -213,14 +220,47 @@ export function ReaderProfile() {
         <Empty>Nenhuma leitura terminada em {periodLabel}.</Empty>
       ) : (
         <>
+          <div className="reader-highlights">
+            <section className="card library-card">
+              <Vine style={{ position: 'absolute', right: 0, top: 0 }} />
+              <div className="library-seal" aria-hidden="true">
+                <Icon name="book" size={34} />
+                <b>{periodLabel}</b>
+              </div>
+              <div>
+                <span className="eyebrow">Carteirinha literária</span>
+                <h2>{displayName}</h2>
+                <strong>{p.identity.title}</strong>
+                <p className="small">{p.identity.detail}</p>
+                {topGenres.length > 0 && <div className="tiny muted">{topGenres.slice(0, 3).map(g => g.name).join(' · ')}</div>}
+              </div>
+            </section>
+            {p.favorites.length > 0 && (
+              <section className="card stack">
+                <div className="row between wrap">
+                  <span className="eyebrow">Prateleira de favoritos</span>
+                  <span className="small muted">{plural(p.favorites.length, 'livro', 'livros')}</span>
+                </div>
+                <div className="favorite-shelf" key={period}>
+                  <div>
+                    {p.favorites.map(book => (
+                      <Link key={book.id} to={`${base}/livro/${book.id}`} title={book.title} aria-label={book.title}>
+                        <Cover book={book} width={82} />
+                        <Fav />
+                      </Link>
+                    ))}
+                    <PottedPlant size={62} />
+                  </div>
+                </div>
+              </section>
+            )}
+          </div>
+
           <section className="card stack" style={{ gap: 16 }}>
             <div className="row between wrap" style={{ gap: 8 }}>
               <div>
                 <span className="eyebrow">Perfil de leitura · {period === 'all' ? 'todo o histórico' : isLegacy ? 'leituras legado' : period}</span>
-                <h2 style={{ marginTop: 4 }}>
-                  {p.genres[0] ? `Leitura de ${p.genres[0].name.toLowerCase()}` : `Leituras de ${displayName}`}
-                  {p.genres[1] ? ` e ${p.genres[1].name.toLowerCase()}` : ''}
-                </h2>
+                <h2 style={{ marginTop: 4 }}>Hábitos de leitura</h2>
               </div>
               {compare && (
                 <div className="radar-legend" aria-label="Legenda">
@@ -306,17 +346,33 @@ export function ReaderProfile() {
             </section>
           )}
 
-          <div className="pduo">
-            {topGenres.length > 0 && (
+          {topGenres.length > 0 && (
+            <div className="pduo">
               <section className="card stack">
                 <span className="eyebrow">Gêneros mais lidos</span>
                 <Meters rows={topGenres} />
                 {otherGenres > 0 && <span className="tiny muted">+ {plural(p.genres.length - topGenres.length, 'outro gênero', 'outros gêneros')}</span>}
               </section>
-            )}
+              <section className="card stack">
+                <span className="eyebrow">Gêneros mais amados</span>
+                {p.lovedGenres.slice(0, 6).map(g => (
+                  <div className="loved-genre" key={g.name}>
+                    <div>
+                      <b>{g.name}</b>
+                      <div className="tiny muted">{g.rated} avaliações · {plural(g.favorites, 'favorito', 'favoritos')}</div>
+                    </div>
+                    <strong>{fmtRating(g.average)} ★</strong>
+                  </div>
+                ))}
+                <span className="tiny muted">Por nota média, com pelo menos três avaliações por gênero no período.</span>
+              </section>
+            </div>
+          )}
+
+          <div className="reader-charts">
             {ratedCount > 0 && (
               <section className="card stack">
-                <div className="row between">
+                <div className="row between wrap">
                   <span className="eyebrow">Suas notas</span>
                   <span className="tiny muted">{plural(ratedCount, 'leitura avaliada', 'leituras avaliadas')}</span>
                 </div>
@@ -337,21 +393,28 @@ export function ReaderProfile() {
             )}
           </div>
 
-          <section className="card stack">
-            <span className="eyebrow">Recordes {period === 'all' ? 'de todos os tempos' : isLegacy ? 'do legado' : `de ${period}`}</span>
-            <div className="records">
-              {r.favorite && <Record base={base} label="Nota mais alta" book={r.favorite.book} detail={`${fmtRating(r.favorite.rating)} ★`} />}
-              {r.longest && <Record base={base} label="Mais longo" book={r.longest} detail={`${fmtNum(r.longest.pages ?? 0)} páginas`} />}
-              {r.shortest && <Record base={base} label="Mais curto" book={r.shortest} detail={`${fmtNum(r.shortest.pages ?? 0)} páginas`} />}
-              {r.fastest && <Record base={base} label="Leitura mais rápida" book={r.fastest.book} detail={plural(r.fastest.days, 'dia', 'dias')} />}
-              {r.slowest && <Record base={base} label="Leitura mais demorada" book={r.slowest.book} detail={plural(r.slowest.days, 'dia', 'dias')} />}
-              {r.topAuthor && <Record base={base} label="Autor mais lido" detail={`${r.topAuthor.name} · ${plural(r.topAuthor.n, 'livro', 'livros')}`} />}
-              {r.topSeries && <Record base={base} label="Saga mais lida" detail={`${r.topSeries.name} · ${plural(r.topSeries.n, 'volume', 'volumes')}`} />}
-              {r.rereads.length > 0 && (
-                <Record base={base} label="Releituras" detail={r.rereads.slice(0, 3).map((x) => `${x.name} (${x.n}×)`).join(' · ')} />
-              )}
-            </div>
-          </section>
+          {Object.values(r).some(value => Array.isArray(value) ? value.length > 0 : !!value) && (
+            <section className="card stack">
+              <span className="eyebrow">Recordes {period === 'all' ? 'de todos os tempos' : isLegacy ? 'do legado' : `de ${period}`}</span>
+              <div className="records">
+                {r.favorite && <Record base={base} label="Nota mais alta" book={r.favorite.book} detail={`${fmtRating(r.favorite.rating)} ★`} />}
+                {r.longest && <Record base={base} label="Mais longo" book={r.longest} detail={`${fmtNum(r.longest.pages ?? 0)} páginas`} />}
+                {r.shortest && <Record base={base} label="Mais curto" book={r.shortest} detail={`${fmtNum(r.shortest.pages ?? 0)} páginas`} />}
+                {r.fastest && <Record base={base} label="Leitura mais rápida" book={r.fastest.book} detail={plural(r.fastest.days, 'dia', 'dias')} />}
+                {r.slowest && <Record base={base} label="Leitura mais demorada" book={r.slowest.book} detail={plural(r.slowest.days, 'dia', 'dias')} />}
+                {r.bestPace && <Record base={base} label="Maior ritmo médio" book={r.bestPace.book} detail={`${fmt1(r.bestPace.pagesPerDay)} pág./dia`} />}
+                {r.topAuthor && <Record base={base} label="Autor mais lido" icon="user" title={r.topAuthor.name} detail={plural(r.topAuthor.n, 'livro', 'livros')} />}
+                {r.topSeries && <Record base={base} label="Saga mais lida" icon="shelf" title={r.topSeries.name} detail={plural(r.topSeries.n, 'volume', 'volumes')} />}
+                {r.bestMonth && monthLabel && (
+                  <Record base={base} label="Mês com mais leituras" icon="chart" title={monthLabel[0].toUpperCase() + monthLabel.slice(1)}
+                    detail={`${fmtNum(r.bestMonth.count)} leituras concluídas`} />
+                )}
+                {r.rereads.length > 0 && (
+                  <Record base={base} label="Releituras" icon="readings" detail={r.rereads.slice(0, 3).map((x) => `${x.name} (${x.n}×)`).join(' · ')} />
+                )}
+              </div>
+            </section>
+          )}
         </>
       )}
     </div>

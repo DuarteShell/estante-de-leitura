@@ -382,6 +382,9 @@ export interface ReaderProfile {
   authors: number;
   newAuthors: number;
   genres: Ranked[];
+  lovedGenres: { name: string; average: number; rated: number; favorites: number }[];
+  favorites: Book[];
+  identity: { title: string; detail: string };
   /** quantas leituras com nota 1★…5★ (meia estrela sobe: 3,5 → 4★) */
   ratings: number[];
   /** até 200 · 200–349 · 350–499 · 500+ páginas */
@@ -397,6 +400,8 @@ export interface ReaderProfile {
     shortest: Book | null;
     fastest: { book: Book; days: number } | null;
     slowest: { book: Book; days: number } | null;
+    bestPace: { book: Book; pagesPerDay: number } | null;
+    bestMonth: { month: string; count: number } | null;
     topAuthor: Ranked | null;
     topSeries: Ranked | null;
     rereads: Ranked[];
@@ -464,7 +469,7 @@ export function readerProfile(period: Period, books: Book[], readings: Reading[]
   const formats = { fisico: 0, kindle: 0, audiobook: 0, outro: 0, nd: 0 };
   const ratings = [0, 0, 0, 0, 0];
   const sizes = [0, 0, 0, 0];
-  const months = new Set<string>();
+  const months = new Map<string, number>();
   let pages = 0;
   let paged = 0;
   let pagedBooks = 0;
@@ -477,16 +482,35 @@ export function readerProfile(period: Period, books: Book[], readings: Reading[]
   let datedPages = 0;
   let datedPageDays = 0;
   let favScore = -1;
-  const rec: ReaderProfile['records'] = { favorite: null, longest: null, shortest: null, fastest: null, slowest: null, topAuthor: null, topSeries: null, rereads: [] };
+  const rec: ReaderProfile['records'] = { favorite: null, longest: null, shortest: null, fastest: null, slowest: null, bestPace: null, bestMonth: null, topAuthor: null, topSeries: null, rereads: [] };
 
+  const favorites = new Map<string, Book>();
+  const genreScores = new Map<string, { sum: number; rated: number; favorites: number }>();
   for (const r of finished) {
     const b = byId.get(r.book_id)!;
     const audio = r.format === 'audiobook';
     const p = r.pages_read ?? b.pages ?? 0;
     // legado sem formato (fora da estante) não entra nos formatos
     if (!legacyIds.has(r.id) || r.format) formats[r.format ?? 'nd'] += 1;
-    if (r.finished_at) months.add(r.finished_at.slice(0, 7));
-    addGenres([], b.genres).forEach((g) => genres.set(g, (genres.get(g) ?? 0) + 1));
+    if (r.finished_at) {
+      const month = r.finished_at.slice(0, 7);
+      const count = (months.get(month) ?? 0) + 1;
+      months.set(month, count);
+      // As leituras vêm em ordem cronológica. No empate, fica o mês mais recente.
+      if (count >= 2 && count >= (rec.bestMonth?.count ?? 0)) rec.bestMonth = { month, count };
+    }
+    const firstFavorite = r.favorite && !favorites.has(b.id);
+    if (firstFavorite) favorites.set(b.id, b);
+    for (const g of addGenres([], b.genres)) {
+      genres.set(g, (genres.get(g) ?? 0) + 1);
+      const score = genreScores.get(g) ?? { sum: 0, rated: 0, favorites: 0 };
+      if (r.rating != null) {
+        score.sum += r.rating;
+        score.rated++;
+      }
+      if (firstFavorite) score.favorites++;
+      genreScores.set(g, score);
+    }
     if (b.author) {
       authors.set(b.author, (authors.get(b.author) ?? 0) + 1);
       if (firstOfAuthor.get(norm(b.author)) === r.id) newAuthors += 1;
@@ -519,6 +543,8 @@ export function readerProfile(period: Period, books: Book[], readings: Reading[]
       if (!audio && p > 0) {
         datedPages += p;
         datedPageDays += d;
+        const pagesPerDay = p / d;
+        if (!rec.bestPace || pagesPerDay > rec.bestPace.pagesPerDay) rec.bestPace = { book: b, pagesPerDay };
       }
       if (!rec.fastest || d < rec.fastest.days) rec.fastest = { book: b, days: d };
       if (!rec.slowest || d > rec.slowest.days) rec.slowest = { book: b, days: d };
@@ -541,6 +567,10 @@ export function readerProfile(period: Period, books: Book[], readings: Reading[]
   const sortMap = (m: Map<string, number>) =>
     [...m.entries()].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'pt-BR'));
   const genreList = sortMap(genres);
+  const lovedGenres = [...genreScores]
+    .filter(([, score]) => score.rated >= 3)
+    .map(([name, { sum, rated, favorites }]) => ({ name, average: sum / rated, rated, favorites }))
+    .sort((a, b) => b.average - a.average || b.favorites - a.favorites || b.rated - a.rated || a.name.localeCompare(b.name, 'pt-BR'));
   const authorList = sortMap(authors);
   const seriesList = sortMap(series);
   rec.topAuthor = authorList[0]?.n > 1 ? authorList[0] : null;
@@ -604,6 +634,20 @@ export function readerProfile(period: Period, books: Book[], readings: Reading[]
   // no legado não há datas: ritmo, constância e descoberta não se aplicam
   const shownAxes = period === 'legado' ? axes.filter((a) => a.key !== 'ritmo' && a.key !== 'constancia' && a.key !== 'descoberta') : axes;
 
+  // Em caso de empate, prioriza os hábitos mais específicos.
+  const repeats = n - readCount.size;
+  const identity = () => {
+    if (n < 3) return { title: 'Primeiras páginas', detail: 'A partir de três leituras, a carteirinha destaca um hábito do período.' };
+    if (repeats >= n / 3) return { title: 'Histórias de reencontro', detail: `Dos ${n} livros lidos, ${repeats} ${repeats === 1 ? 'foi uma releitura' : 'foram releituras'} no período.` };
+    if (inSeries >= n / 2) return { title: 'De saga em saga', detail: `${inSeries} de ${n} leituras fazem parte de séries.` };
+    if (pagedBooks >= 3 && avgPages && avgPages >= 420) return { title: 'Grandes jornadas', detail: `Os livros têm, em média, ${Math.round(avgPages)} páginas, sem contar audiobooks.` };
+    if (genreList.length >= 6) return { title: 'Entre muitos mundos', detail: `As leituras passeiam por ${genreList.length} gêneros diferentes.` };
+    if (nDated >= 4 && newAuthors / nDated >= 0.6) return { title: 'Novas vozes', detail: `Primeiro encontro com ${newAuthors} autores neste período.` };
+    if (perMonth >= 3) return { title: 'Maratona de páginas', detail: `O ritmo chegou a ${fmt1(perMonth)} livros por mês.` };
+    if (constancy != null && constancy >= 0.8 && activeSpan >= 4) return { title: 'Leitura constante', detail: `Há livros terminados em ${months.size} de ${activeSpan} meses.` };
+    return { title: 'Página a página', detail: `${n} leituras concluídas no período.` };
+  };
+
   // traços: frases curtas que resumem o jeito de ler
   const traits: string[] = [];
   const top = genreList[0];
@@ -645,6 +689,9 @@ export function readerProfile(period: Period, books: Book[], readings: Reading[]
     authors: authors.size,
     newAuthors,
     genres: genreList,
+    lovedGenres,
+    favorites: [...favorites.values()],
+    identity: identity(),
     ratings,
     sizes,
     formats,
