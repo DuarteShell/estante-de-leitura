@@ -318,7 +318,7 @@ export default function Import() {
             <div className="row between wrap">
               <h2 style={{ fontSize: 19 }}>Prévia</h2>
               <span className="small muted">
-                {toImport.length} selecionados · {newCount} novos · {toImport.length - newCount} já na estante (só leituras novas)
+                {toImport.length} selecionados · {newCount} novos · {toImport.length - newCount} já cadastrados (só leituras novas)
               </span>
             </div>
             <div className="table-wrap">
@@ -353,7 +353,7 @@ export default function Import() {
                           <div className="tiny muted">
                             {it.author ?? '—'}
                             {it.pages ? ` · ${it.pages}p` : ''}
-                            {existingKeys.has(it.key) ? ' · já na estante' : ''}
+                            {existingKeys.has(it.key) ? ' · já cadastrado' : ''}
                           </div>
                         </td>
                         <td>

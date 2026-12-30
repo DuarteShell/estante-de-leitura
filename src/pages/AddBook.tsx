@@ -199,7 +199,7 @@ export default function AddBook() {
           {message && <p className="small muted" style={{ margin: 0 }}>{message}</p>}
           {duplicate && (
             <Link to={`${base}/livro/${duplicate.id}`} className="card flat small" style={{ textDecoration: 'none', color: '#8A3B22', background: '#F8E8E0' }}>
-              Você já tem “{duplicate.title}” cadastrado. Toque pra abrir, ou continue se for outra edição.
+              “{duplicate.title}” já está no seu histórico de cadastros. Toque pra abrir, ou continue se for outra edição.
             </Link>
           )}
           <div className="card">

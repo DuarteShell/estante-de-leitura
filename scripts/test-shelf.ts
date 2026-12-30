@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test, beforeEach } from 'node:test';
 import { LocalBackend, LOCAL_USERNAME } from '../src/lib/backend';
-import { isArchived, baseline, eventTimestamp, initialEntry, eventMonth, markPreviousExits, newEvent, normalizePossession, possession, restoreEvents, shelfStats } from '../src/lib/shelfEvents';
+import { booksWithCurrentExits, canReadNext, isOwned, matchesShelfFilter, isArchived, baseline, eventTimestamp, initialEntry, eventMonth, markPreviousExits, newEvent, normalizePossession, possession, restoreEvents, shelfStats } from '../src/lib/shelfEvents';
 import { shelfInsights, yearStats } from '../src/lib/stats';
 import type { Book, Reading } from '../src/lib/types';
 
@@ -202,7 +202,69 @@ test('comparação usa o mesmo intervalo do ano anterior', () => {
   assert.equal(stats.flow, 0);
 });
 
+test('Verity: venda manual após entrada legada retira o livro lido até a recompra', async () => {
+  const verity = { ...book, title: 'Verity', owned: true, exit_reason: null };
+  const sale = newEvent(verity, 'sold', '2022-10-01T12:00:00+00:00');
+  const events = [sale, newEvent(verity, 'legacy', null)];
+  const [sold] = booksWithCurrentExits([verity], events);
+  const favorites = new Set<string>();
+  assert.equal(matchesShelfFilter(sold, 'todos', true, favorites), false);
+  assert.equal(matchesShelfFilter(sold, 'sem_posse', false, favorites), false);
+  assert.equal(matchesShelfFilter(sold, 'vendido', false, favorites), true);
+  assert.equal(matchesShelfFilter(sold, 'lido', false, favorites), true);
+  await backend.restoreBooks([verity], events);
+  await backend.updateBook(verity.id, normalizePossession({ owned: true }));
+  const data = await read();
+  assert.equal(data.shelf_events.at(-1)?.event_type, 'acquired');
+  assert.equal(isOwned(booksWithCurrentExits(data.books, data.shelf_events)[0]), true);
+});
+
 for (const reason of ['vendido', 'doado'] as const) {
+  test(`Recompra encerra a saída de livro ${reason} mesmo se a posse já estava marcada`, async () => {
+    const pending: Book = { ...book, status: 'nao_lido' };
+    const exit = newEvent(pending, reason === 'vendido' ? 'sold' : 'donated', book.created_at);
+    await backend.restoreBooks([pending], [{ ...exit, current_exit: true }]);
+    await backend.updateBook(book.id, normalizePossession({ owned: true }));
+    const data = await read();
+    assert.equal(data.shelf_events[0].current_exit, false);
+    assert.equal(canReadNext(booksWithCurrentExits(data.books, data.shelf_events)[0]), true);
+  });
+
+  test(`Livro ${reason} sai da fila e da estante mesmo com posse desatualizada`, () => {
+    const pending: Book = { ...book, status: 'nao_lido', queued_at: book.created_at };
+    const event = newEvent(pending, reason === 'vendido' ? 'sold' : 'donated', book.created_at);
+    const favorites = new Set<string>();
+    for (const archived of [
+      ...booksWithCurrentExits([{ ...pending, exit_reason: reason }], []),
+      ...booksWithCurrentExits([pending], [event]),
+      ...booksWithCurrentExits([pending], [{ ...event, current_exit: true }])
+    ]) {
+      assert.equal(isOwned(archived), false);
+      assert.equal(archived.queued_at, null);
+      assert.equal(canReadNext(archived), false);
+      assert.equal(matchesShelfFilter(archived, 'todos', true, favorites), false);
+      assert.equal(matchesShelfFilter(archived, 'todos', false, favorites), false);
+      assert.equal(matchesShelfFilter(archived, 'favoritos', false, favorites), false);
+      assert.equal(matchesShelfFilter(archived, 'sem_posse', false, favorites), false);
+      assert.equal(matchesShelfFilter(archived, 'nao_lido', false, favorites), false);
+      assert.equal(matchesShelfFilter(archived, 'lido', false, favorites), false);
+      assert.equal(matchesShelfFilter(archived, reason, false, favorites), true);
+      const marked = new Set([archived.id]);
+      assert.equal(matchesShelfFilter(archived, 'lido', false, marked, true), true);
+      assert.equal(matchesShelfFilter(archived, 'favoritos', false, marked, true), true);
+      assert.equal(matchesShelfFilter(archived, 'favoritos', true, marked, true), false);
+      assert.equal(matchesShelfFilter(archived, 'sem_posse', false, marked, true), false);
+      const finished: Book = { ...archived, status: 'lido' };
+      assert.equal(matchesShelfFilter(finished, 'lido', false, favorites), true);
+      assert.equal(matchesShelfFilter(finished, 'lido', true, favorites), false);
+    }
+    const entry = newEvent(pending, 'acquired', '2026-11-01T12:00:00Z');
+    const [acquired] = booksWithCurrentExits([pending], [entry, event]);
+    assert.equal(canReadNext(acquired), true);
+    assert.equal(matchesShelfFilter(acquired, 'todos', true, favorites), true);
+    assert.equal(canReadNext({ ...pending, owned: false }), false);
+  });
+
   test(`Livro ${reason} fica no histórico e sai das recomendações, desejos e sagas`, () => {
     const first = { ...book, series: 'Saga', series_index: 1, series_total: 2 };
     const archived: Book = { ...first, id: '2', series_index: 2, owned: false, exit_reason: reason, status: 'abandonado' };

@@ -56,7 +56,7 @@ export function ShelfEventDateModal({
     return (
       <Modal title="Excluir movimentação?" onClose={onClose}>
         <div className="stack">
-          <p>Esta ação apaga a movimentação do histórico e das estatísticas. A posse atual e as leituras continuarão iguais.</p>
+          <p>Esta ação apaga a movimentação do histórico e das estatísticas. Excluir uma venda ou doação pode alterar a situação na estante. As leituras serão preservadas.</p>
           <button className="btn" disabled={saving} onClick={() => submit(onDelete)}>Confirmar exclusão</button>
           <button className="btn" disabled={saving} onClick={() => setConfirming(false)}>Cancelar</button>
         </div>
@@ -77,7 +77,7 @@ export function ShelfEventDateModal({
         }}
       >
         <p className="small muted" style={{ margin: 0 }}>
-          Esta ação altera somente o histórico e as estatísticas da estante. A posse atual e as leituras continuarão iguais.
+          Uma venda ou doação como última movimentação retira o livro da estante e preserva as leituras.
           {event?.event_type === 'legacy' && !legacy && ' Ao salvar a data, o livro sairá do acervo legado.'}
         </p>
         {!missingExit && <fieldset className="movement-options">

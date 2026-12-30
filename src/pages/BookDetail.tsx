@@ -1,5 +1,5 @@
 import { ShelfEventDateModal } from '../components/ShelfEventDateModal';
-import { isArchived, eventLabels, newEvent } from '../lib/shelfEvents';
+import { isArchived, isOwned, currentShelfEvents, eventLabels, newEvent } from '../lib/shelfEvents';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BookForm } from '../components/BookForm';
@@ -76,10 +76,13 @@ export default function BookDetail() {
     .sort((a, b) => (b.occurred_at ?? '').localeCompare(a.occurred_at ?? ''));
   const pct = book.pages && book.current_page ? Math.min(100, Math.round((book.current_page / book.pages) * 100)) : 0;
   const mode = progressMode(active?.format);
-  const ownership = book.owned ? 'na_estante' : book.exit_reason ?? 'fora';
+  const owned = isOwned(book);
+  const ownership = owned ? 'na_estante' : book.exit_reason ?? 'fora';
 
-  const missingExit = !book.owned && book.exit_reason && !bookShelfEvents.some(e => e.current_exit)
-    ? (book.exit_reason === 'vendido' ? 'sold' : 'donated') : undefined;
+  const exitType = book.exit_reason === 'vendido' ? 'sold' : 'donated';
+  const latest = currentShelfEvents(bookShelfEvents).get(book.id);
+  const missingExit = !owned && book.exit_reason && !latest?.current_exit && latest?.event_type !== exitType
+    ? exitType : undefined;
 
   const onStatus = async (s: BookStatus) => {
     if (s === book.status) return;
@@ -109,7 +112,7 @@ export default function BookDetail() {
           <span className="tiny muted">
             {(() => {
               const total = seriesTotal(book, seriesCatalog);
-              return total && total > saga.length ? `${read} de ${total} lidos · ${saga.length} na estante` : `${read} de ${saga.length} lidos`;
+              return total && total > saga.length ? `${read} de ${total} lidos · ${saga.filter(isOwned).length} na estante` : `${read} de ${saga.length} lidos`;
             })()}
           </span>
         </div>
@@ -156,10 +159,10 @@ export default function BookDetail() {
           {book.pages ? ` · ${book.pages} páginas` : ''}
         </span>
         <div className="row wrap" style={{ justifyContent: 'center', gap: 6 }}>
-          {!archived && <StatusPill status={book.status} legacy={isLegacy} />}
-          {(archived || book.status !== 'desejo') && (book.owned || book.exit_reason) && (
+          {(!archived || book.status === 'lido') && <StatusPill status={book.status} legacy={isLegacy} />}
+          {(archived || owned) && (
             <span className="pill brown">
-              {book.owned ? 'Na estante' : book.exit_reason === 'vendido' ? 'Vendido' : book.exit_reason === 'doado' ? 'Doado' : ''}
+              {owned ? 'Na estante' : book.exit_reason === 'vendido' ? 'Vendido' : book.exit_reason === 'doado' ? 'Doado' : ''}
             </span>
           )}
           {book.genres.map((g) => (

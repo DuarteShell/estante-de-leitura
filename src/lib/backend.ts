@@ -1,4 +1,4 @@
-import { changePossession, migrateShelf, newEvent, possession, shelfVersion } from './shelfEvents';
+import { booksWithCurrentExits, currentShelfEvents, changePossession, migrateShelf, newEvent, possession, shelfVersion } from './shelfEvents';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Book, LibraryData, Profile, Quote, Reading, ShelfEvent } from './types';
 
@@ -205,10 +205,24 @@ class SupabaseBackend implements Backend {
     return events;
   }
   async updateBook(id: string, patch: Partial<Book>) {
-    const updated = this.check(await this.sb.from('books').update(strip(patch)).eq('id', id).select('user_id').single());
+    const updated = this.check(await this.sb.from('books').update(strip(patch)).eq('id', id).select('user_id,id,title').single());
     if (patch.owned == null && patch.exit_reason === undefined && patch.status === undefined) return null;
     if (!updated) throw new Error('Livro não encontrado');
-    return this.eventsFor(updated.user_id, id);
+    const events = await this.eventsFor(updated.user_id, id);
+    // Se owned já era true por inconsistência, o gatilho não detecta a recompra.
+    if (patch.owned && !patch.exit_reason) {
+      const previous = currentShelfEvents(events).get(id);
+      if (previous?.event_type === 'sold' || previous?.event_type === 'donated') {
+        if (previous.current_exit) {
+          this.check(await this.sb.from('shelf_events').update({ current_exit: false }).eq('id', previous.id).select('id').single());
+          previous.current_exit = false;
+        }
+        const entry = newEvent(updated, 'acquired', new Date().toISOString());
+        await this.addShelfEvent(entry);
+        events.push(entry);
+      }
+    }
+    return events;
   }
   async deleteBook(id: string) {
     this.check(await this.sb.from('books').delete().eq('id', id));
@@ -351,10 +365,12 @@ export class LocalBackend implements Backend {
     return this.mutate((d) => {
       const current = d.books.find((b) => b.id === id);
       if (!current) throw new Error('Livro não encontrado');
-      const next = { ...current, ...patch, updated_at: new Date().toISOString() };
+      const history = d.shelf_events.filter(e => e.book_id === id);
+      const previous = patch.owned ? booksWithCurrentExits([current], history)[0] : current;
+      const next = { ...previous, ...patch, updated_at: new Date().toISOString() };
       d.books = d.books.map(b => b.id === id ? next : b);
       if (patch.owned == null && patch.exit_reason === undefined && patch.status === undefined) return null;
-      const events = changePossession(current, next, d.shelf_events.filter(e => e.book_id === id), next.updated_at);
+      const events = changePossession(previous, next, history, next.updated_at);
       d.shelf_events = [...d.shelf_events.filter(e => e.book_id !== id), ...events];
       return events;
     });

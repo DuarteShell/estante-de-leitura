@@ -1,4 +1,4 @@
-import { isArchived, possession } from '../lib/shelfEvents';
+import { isArchived, isOwned, matchesShelfFilter, type ShelfFilter as Filter } from '../lib/shelfEvents';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PottedPlant } from '../components/Decor';
@@ -6,13 +6,12 @@ import { Icon } from '../components/Icon';
 import { Shelf } from '../components/Shelf';
 import { ChipGroup, Cover, Empty, Fav } from '../components/ui';
 import { legacyBooks } from '../lib/stats';
-import type { Book, BookStatus, ShelfDecor } from '../lib/types';
+import type { Book, ShelfDecor } from '../lib/types';
 import { STATUS_DOT } from '../lib/types';
 import { moveBlock, useDragReorder, type DropTarget } from '../lib/useDragReorder';
 import { groupSeries, norm, seriesKey, seriesTag } from '../lib/util';
 import { useLibrary } from '../store/library';
 
-type Filter = 'todos' | 'favoritos' | 'sem_posse' | 'vendido' | 'doado' | BookStatus;
 type Sort = 'manual' | 'recentes' | 'titulo' | 'autor' | 'genero' | 'saga' | 'leitura';
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'manual', label: 'Minha ordem (arrastar)' },
@@ -76,7 +75,8 @@ export default function ShelfPage() {
   const archiveView = filter === 'vendido' || filter === 'doado';
   const activeBooks = useMemo(() => books.filter((b) => !isArchived(b)), [books]);
   const [arrangeMode, setArranging] = useState(false);
-  const arranging = arrangeMode && !archiveView;
+  const canArrange = !archiveView && ((filter !== 'lido' && filter !== 'favoritos') || onlyOwned);
+  const arranging = arrangeMode && canArrange;
   const [decorating, setDecorating] = useState(false);
 
   /* enfeites: mudam na tela na hora e são salvos no perfil logo depois */
@@ -122,13 +122,13 @@ export default function ShelfPage() {
     if (v !== 'manual') setArranging(false);
   };
 
-  /** data da leitura concluída mais recente de cada livro */
+  /** Data da última leitura concluída, inclusive leituras sem data. */
   const lastRead = useMemo(() => {
     const m = new Map<string, string>();
     for (const r of readings) {
       if (r.status !== 'lido') continue;
-      const d = r.finished_at ?? (r.year ? `${r.year}-00-00` : null);
-      if (d && d > (m.get(r.book_id) ?? '')) m.set(r.book_id, d);
+      const d = r.finished_at ?? (r.year ? `${r.year}-00-00` : '');
+      if (!m.has(r.book_id) || d > m.get(r.book_id)!) m.set(r.book_id, d);
     }
     return m;
   }, [readings]);
@@ -136,20 +136,9 @@ export default function ShelfPage() {
   const legacyIds = useMemo(() => new Set(legacyBooks(books, readings).map((b) => b.id)), [books, readings]);
   /** livros com alguma leitura marcada com coração */
   const favIds = useMemo(() => new Set(readings.filter((r) => r.favorite).map((r) => r.book_id)), [readings]);
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { todos: activeBooks.length, favoritos: 0, sem_posse: 0, vendido: 0, doado: 0 };
-    books.forEach((b) => {
-      if (isArchived(b)) {
-        c[b.exit_reason]++;
-        return;
-      }
-      c[b.status] = (c[b.status] ?? 0) + 1;
-      if (favIds.has(b.id)) c.favoritos += 1;
-      const group = possession(b);
-      if (group !== 'na_estante' && group !== 'desejo') c[group]++;
-    });
-    return c;
-  }, [activeBooks, books, favIds]);
+  const counts = useMemo(() => Object.fromEntries(
+    FILTERS.map(({ value }) => [value, books.filter(b => matchesShelfFilter(b, value, onlyOwned, favIds, lastRead.has(b.id))).length])
+  ), [books, onlyOwned, favIds, lastRead]);
 
   // desejos nunca são livros que eu tenho: o filtro não se aplica (e a preferência salva fica intacta)
   const possessionFilter = filter === 'sem_posse' || archiveView;
@@ -158,15 +147,10 @@ export default function ShelfPage() {
 
   const list = useMemo(() => {
     const nq = norm(q);
-    const source = archiveView ? books.filter((b) => isArchived(b) && b.exit_reason === filter) : activeBooks;
-    const out = source.filter(
+    const out = books.filter(
       (b) =>
-        (archiveView || filter === 'todos' ||
-          (filter === 'favoritos'
-            ? favIds.has(b.id)
-            : possessionFilter ? possession(b) === filter : b.status === filter)) &&
+        matchesShelfFilter(b, filter, ownedOnly, favIds, lastRead.has(b.id)) &&
         (!onlyLegacy || legacyIds.has(b.id)) &&
-        (!ownedOnly || b.owned) &&
         (!nq || norm(b.title).includes(nq) || norm(b.author).includes(nq) || norm(b.series).includes(nq) || b.genres.some((g) => norm(g).includes(nq)))
     );
     const byTitle = (a: Book, b: Book) => a.title.localeCompare(b.title, 'pt-BR');
@@ -187,7 +171,7 @@ export default function ShelfPage() {
     else out.sort((a, b) => b.created_at.localeCompare(a.created_at));
     // livros da mesma saga sempre juntos e em ordem (1, 2, 3…)
     return groupSeries(out);
-  }, [books, activeBooks, archiveView, possessionFilter, filter, onlyLegacy, ownedOnly, q, sort, legacyIds, favIds, lastRead]);
+  }, [books, filter, onlyLegacy, ownedOnly, q, sort, legacyIds, favIds, lastRead]);
 
   /** solta o livro arrastado: recalcula a ordem de TODA a estante (mesmo com filtro ativo) */
   const onReorder = (dragId: string, target: DropTarget) => {
@@ -228,7 +212,7 @@ export default function ShelfPage() {
     }
   };
 
-  const owned = books.filter((b) => b.owned && b.status !== 'desejo').length;
+  const owned = books.filter(isOwned).length;
 
   return (
     <div className="page">
@@ -300,7 +284,7 @@ export default function ShelfPage() {
             ))}
           </select>
         </label>
-        {canEdit && !archiveView && (
+        {canEdit && canArrange && (
           <button
             type="button"
             className={`btn btn-sm ${arranging ? 'btn-primary' : ''}`}
@@ -365,7 +349,7 @@ export default function ShelfPage() {
             }}
           />
           <div className="row wrap tiny muted" style={{ gap: 14 }}>
-            {(['lido', 'lendo', 'nao_lido', 'abandonado', 'desejo'] as BookStatus[]).map((s) => (
+            {(['lido', 'lendo', 'nao_lido', 'abandonado', 'desejo'] as const).map((s) => (
               <span key={s} className="row" style={{ gap: 6 }}>
                 <span className="dot" style={{ background: STATUS_DOT[s] }} />
                 {FILTERS.find((f) => f.value === s)!.label}
@@ -396,11 +380,12 @@ export default function ShelfPage() {
               </span>
               {b.series && (
                 <span className="saga-tag">
-                  {b.series} {seriesTag(b, archiveView ? list : activeBooks) ?? ''}
+                  {b.series} {seriesTag(b, isArchived(b) ? list : activeBooks) ?? ''}
                 </span>
               )}
               <span className="tiny muted row" style={{ gap: 6 }}>
                 <span className="dot" style={{ background: STATUS_DOT[b.status], width: 8, height: 8 }} />
+                {isArchived(b) && (b.exit_reason === 'vendido' ? 'Vendido · ' : 'Doado · ')}
                 {b.author ?? '—'}
               </span>
             </Link>

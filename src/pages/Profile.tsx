@@ -1,3 +1,4 @@
+import { isOwned } from '../lib/shelfEvents';
 import { ShelfEvolution } from '../components/ShelfEvolution';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -60,7 +61,7 @@ export default function Profile() {
           <PottedPlant />
         </header>
         <span className="small muted">
-          {displayName} tem <b>{books.filter((b) => b.owned && b.status !== 'desejo').length}</b> livros na estante e já leu <b>{books.filter((b) => b.status === 'lido').length}</b>.
+          {displayName} tem <b>{books.filter(isOwned).length}</b> livros na estante e já leu <b>{books.filter((b) => b.status === 'lido').length}</b>.
         </span>
         {tabs}
         {stats}

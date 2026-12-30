@@ -1,4 +1,4 @@
-import { type EntryOrigin, isExit, markPreviousExits, migrateShelf, initialEntry, normalizePossession, restoreEvents, shelfVersion } from '../lib/shelfEvents';
+import { type EntryOrigin, booksWithCurrentExits, isExit, markPreviousExits, migrateShelf, initialEntry, normalizePossession, restoreEvents, shelfVersion } from '../lib/shelfEvents';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { backend, type PublicShelf } from '../lib/backend';
 import type { Book, BookStatus, LibraryData, Profile, Quote, Reading, ShelfEvent } from '../lib/types';
@@ -505,8 +505,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     document.title = siteTitle;
   }, [siteTitle]);
 
+  const books = useMemo(() => booksWithCurrentExits(data.books, data.shelf_events), [data.books, data.shelf_events]);
   const value: Ctx = {
     ...data,
+    books,
     ...api,
     authReady,
     userId,

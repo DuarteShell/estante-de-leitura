@@ -1,4 +1,4 @@
-import { isArchived } from './shelfEvents';
+import { isArchived, isOwned } from './shelfEvents';
 import type { Book, Reading, ReadingFormat } from './types';
 import { norm, readingYear, seriesKey, seriesTotal } from './util';
 
@@ -105,7 +105,7 @@ export function legacyBooks(books: Book[], readings: Reading[]) {
 /** Quanto da estante (livros que tenho, fora desejos) já foi lido.
  *  Lendo e abandonados contam como não lidos: só saem da pilha quando terminados. */
 export function shelfProgress(books: Book[]) {
-  const shelf = books.filter((b) => b.owned && b.status !== 'desejo');
+  const shelf = books.filter(isOwned);
   const read = shelf.filter((b) => b.status === 'lido').length;
   const unread = shelf.length - read;
   /** só os que nem foram começados (base das sugestões "pra ler a seguir") */
@@ -434,7 +434,7 @@ export function readerProfile(period: Period, books: Book[], readings: Reading[]
       year: null,
       rating: undated.find((r) => r.rating != null)?.rating ?? null,
       favorite: undated.some((r) => r.favorite),
-      format: undated.find((r) => r.format)?.format ?? (b.owned ? 'fisico' : null),
+      format: undated.find((r) => r.format)?.format ?? (isOwned(b) ? 'fisico' : null),
       pages_read: null,
       review: null,
       created_at: b.created_at

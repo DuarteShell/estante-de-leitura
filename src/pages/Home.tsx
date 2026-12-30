@@ -1,4 +1,4 @@
-import { isArchived, possession } from '../lib/shelfEvents';
+import { canReadNext, isArchived, possession } from '../lib/shelfEvents';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HangingPlant } from '../components/Decor';
@@ -84,7 +84,7 @@ function NextReads() {
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [limit, setLimit] = useState(50);
-  const available = books.filter((b) => !isArchived(b) && b.status !== 'lendo' && b.status !== 'lido');
+  const available = books.filter(canReadNext);
   const queued = available
     .filter((b) => b.queued_at)
     .sort((a, b) => Date.parse(a.queued_at!) - Date.parse(b.queued_at!));
@@ -151,7 +151,7 @@ function NextReads() {
                 </button>
               ))}
               {matches.length > limit && <button className="btn btn-sm" onClick={() => setLimit(limit + 50)}>Ver mais livros</button>}
-              {!matches.length && <span className="small muted">{search ? 'Nenhum livro disponível para essa busca.' : 'Não há mais livros para escolher. Livros lidos ou em leitura ficam fora desta lista.'}</span>}
+              {!matches.length && <span className="small muted">{search ? 'Nenhum livro disponível para essa busca.' : 'Não há mais livros para escolher. Só aparecem livros da sua estante que você ainda não começou ou abandonou.'}</span>}
             </div>
           </div>
         </Modal>
@@ -369,7 +369,7 @@ export default function Home() {
               )}
             </div>
 
-            {totals.vendido + totals.doado < books.length && <NextReads />}
+            {totals.na_estante > 0 && <NextReads />}
 
             {(picks.length > 0 || insights.openSeries.length > 0) && (
               <section className={`card insights-grid${picks.length > 0 && insights.openSeries.length > 0 ? ' two' : ''}`}>

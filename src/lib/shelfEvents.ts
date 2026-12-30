@@ -1,4 +1,4 @@
-import type { Book, BookExitReason, Reading, LibraryData, ShelfEvent, ShelfEventType } from './types';
+import type { Book, BookStatus, BookExitReason, Reading, LibraryData, ShelfEvent, ShelfEventType } from './types';
 import type { Period } from './stats';
 
 export const eventLabels: Record<ShelfEventType, string> = {
@@ -13,21 +13,70 @@ export const eventLabels: Record<ShelfEventType, string> = {
 };
 
 // Só a saída atual conta. Ao adquirir o livro de novo, ele volta à estante ativa.
-export function isArchived(b: Book): b is Book & { exit_reason: BookExitReason; owned: false } {
-  return !b.owned && (b.exit_reason === 'vendido' || b.exit_reason === 'doado');
+export function isArchived(b: Book): b is Book & { exit_reason: BookExitReason } {
+  return b.exit_reason === 'vendido' || b.exit_reason === 'doado';
 }
 
 export function possession(b: Book) {
   if (b.status === 'desejo') return 'desejo';
-  return b.owned ? 'na_estante' : b.exit_reason ?? 'sem_posse';
+  if (isArchived(b)) return b.exit_reason;
+  return b.owned ? 'na_estante' : 'sem_posse';
+}
+
+export const isOwned = (book: Book) => possession(book) === 'na_estante';
+
+export const canReadNext = (book: Book) =>
+  isOwned(book) && (book.status === 'nao_lido' || book.status === 'abandonado');
+
+// Uma saída vinculada tem prioridade. Sem vínculo, vale a última movimentação
+// datada, pois uma venda manual pode ser a única indicação da saída.
+export function currentShelfEvents(events: ShelfEvent[]) {
+  const latest = new Map<string, ShelfEvent>();
+  for (const event of events) {
+    if (!event.occurred_at && !event.current_exit) continue;
+    const previous = latest.get(event.book_id);
+    if (previous?.current_exit) continue;
+    if (previous && !event.current_exit) {
+      const diff = Date.parse(event.occurred_at!) - Date.parse(previous.occurred_at!);
+      // Em empate de datas, uma nova entrada permite a recompra no mesmo mês.
+      if (diff < 0 || (diff === 0 && isExit(event.event_type))) continue;
+    }
+    latest.set(event.book_id, event);
+  }
+  return latest;
+}
+
+export function booksWithCurrentExits(books: Book[], events: ShelfEvent[]): Book[] {
+  const latest = currentShelfEvents(events);
+  return books.map(book => {
+    const type = latest.get(book.id)?.event_type;
+    const reason = book.exit_reason ?? (type === 'sold' ? 'vendido' : type === 'donated' ? 'doado' : null);
+    return reason ? { ...book, exit_reason: reason, owned: false, queued_at: null } : book;
+  });
+}
+
+export type ShelfFilter = 'todos' | 'favoritos' | 'sem_posse' | BookExitReason | BookStatus;
+
+export function matchesShelfFilter(book: Book, filter: ShelfFilter, ownedOnly: boolean, favorites: Set<string>, hasFinishedReading = false) {
+  if (filter === 'vendido' || filter === 'doado') return book.exit_reason === filter;
+  if (isArchived(book)) {
+    if (ownedOnly) return false;
+    if (filter === 'favoritos') return favorites.has(book.id);
+    return filter === 'lido' && (book.status === 'lido' || hasFinishedReading);
+  }
+  if (filter === 'desejo' || filter === 'sem_posse') return possession(book) === filter;
+  if (ownedOnly && !isOwned(book)) return false;
+  if (filter === 'favoritos') return favorites.has(book.id);
+  return filter === 'todos' || book.status === filter;
 }
 
 export function normalizePossession(patch: Partial<Book>): Partial<Book> {
+  if (patch.exit_reason) return { ...patch, owned: false };
   if (patch.status === 'desejo') return { ...patch, owned: false };
   return patch.owned ? { ...patch, exit_reason: null } : patch;
 }
 
-export function newEvent(book: Book, event_type: ShelfEventType, occurred_at: string | null): ShelfEvent {
+export function newEvent(book: Pick<Book, 'id' | 'title'>, event_type: ShelfEventType, occurred_at: string | null): ShelfEvent {
   return { current_exit: false, id: crypto.randomUUID(), book_id: book.id, book_title: book.title, event_type, occurred_at };
 }
 

@@ -1,4 +1,4 @@
-import { isArchived } from '../lib/shelfEvents';
+import { isArchived, isOwned } from '../lib/shelfEvents';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Vine } from '../components/Decor';
@@ -115,9 +115,9 @@ export default function Readings() {
                         {legacyRating.get(b.id)?.favorite && <Fav />}
                       </span>
                     )}
-                    {(b.owned || b.genres.length > 0) && (
+                    {(isOwned(b) || b.genres.length > 0) && (
                       <div className="row wrap" style={{ gap: 6 }}>
-                        {b.owned && <FormatPill format="fisico" />}
+                        {isOwned(b) && <FormatPill format="fisico" />}
                         {b.genres.slice(0, 2).map((g) => (
                           <span key={g} className="pill">
                             {g}
