@@ -53,7 +53,7 @@ export function Stars({ value, size = 15, showNumber = false }: { value: number;
   return (
     <span className="stars" role="img" aria-label={`${fmtRating(value)} de 5 estrelas`}>
       {[1, 2, 3, 4, 5].map((i) => (
-        <StarShape key={i} size={size} fill={value >= i ? 1 : value >= i - 0.5 ? 0.5 : 0} />
+        <StarShape key={i} size={size} fill={Math.min(1, Math.max(0, value - (i - 1)))} />
       ))}
       {showNumber && <span className="tiny" style={{ fontWeight: 800, color: 'var(--bark)', marginLeft: 4 }}>{fmtRating(value)}</span>}
     </span>

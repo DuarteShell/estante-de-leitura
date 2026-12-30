@@ -99,6 +99,22 @@ export function seriesTotal(book: Pick<Book, 'series' | 'series_total'>, books: 
   return t > 0 ? t : null;
 }
 
+export const readingDateKey = (r: Reading) => r.finished_at ?? r.started_at ?? String(r.year ?? '');
+
+/** Uma nota por volume, mesmo quando há releituras. */
+export function seriesRating(saga: Book[], readings: Reading[]) {
+  const ids = new Set(saga.filter((b) => b.status === 'lido').map((b) => b.id));
+  const latest = new Map<string, Reading>();
+  for (const r of readings) {
+    if (!ids.has(r.book_id) || r.status !== 'lido' || r.rating == null) continue;
+    const previous = latest.get(r.book_id);
+    if (!previous || readingDateKey(r) > readingDateKey(previous)) latest.set(r.book_id, r);
+  }
+  if (!latest.size) return null;
+  const average = [...latest.values()].reduce((sum, r) => sum + r.rating!, 0) / latest.size;
+  return { average, isFavorite: average >= 4.5, ratedVolumes: saga.filter((b) => latest.has(b.id)) };
+}
+
 /** "Livro 2 de 5" / "Livro 2" / null */
 export function seriesPosition(book: Book, books: Book[]): string | null {
   if (!book.series) return null;

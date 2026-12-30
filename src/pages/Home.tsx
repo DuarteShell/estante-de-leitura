@@ -1,3 +1,4 @@
+import { SeriesRating } from '../components/SeriesRating';
 import { canReadNext, isArchived, possession } from '../lib/shelfEvents';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -262,6 +263,7 @@ function SagaRow({ o, base }: { o: OpenSeries; base: string }) {
           {o.total ? <span>/{o.total}</span> : <span> lidos</span>}
         </span>
       </div>
+      {o.rating && <SeriesRating rating={o.rating} />}
       <div className="vol-strip" role="img" aria-label={o.volumes.map((v, i) => `volume ${i + 1}: ${VOL_LABEL[v]}`).join(', ')}>
         {o.volumes.map((v, i) => (
           <i key={i} className={v} title={`Vol. ${i + 1} · ${VOL_LABEL[v]}`} />

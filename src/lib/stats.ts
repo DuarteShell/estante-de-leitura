@@ -1,6 +1,6 @@
 import { isArchived, isOwned } from './shelfEvents';
 import type { Book, Reading, ReadingFormat } from './types';
-import { norm, readingYear, seriesKey, seriesTotal } from './util';
+import { norm, readingYear, seriesKey, seriesRating, seriesTotal } from './util';
 
 export interface YearStats {
   year: number;
@@ -118,6 +118,7 @@ export function shelfProgress(books: Book[]) {
 /* ---------- Leitura da estante: ritmo, sagas e sugestões ---------- */
 
 export interface OpenSeries {
+  rating: ReturnType<typeof seriesRating>;
   name: string;
   read: number;
   total: number | null;
@@ -209,7 +210,8 @@ export function shelfInsights(catalog: Book[], readings: Reading[], now = new Da
 
   // sagas em aberto: pelo menos um lido e algo faltando
   const groups = new Map<string, Book[]>();
-  for (const b of books) {
+  for (const b of catalog) {
+    if (isArchived(b) && b.status !== 'lido') continue;
     const k = seriesKey(b);
     if (k) groups.set(k, [...(groups.get(k) ?? []), b]);
   }
@@ -222,7 +224,7 @@ export function shelfInsights(catalog: Book[], readings: Reading[], now = new Da
     list.sort((a, b) => (a.series_index ?? 999) - (b.series_index ?? 999));
     const read = list.filter((b) => b.status === 'lido').length;
     if (!read) continue;
-    const total = seriesTotal(list[0], books);
+    const total = seriesTotal(list[0], list);
     // próximo = o volume logo depois do último lido (se abandonado, é retomar ele);
     // se já está lendo algum, é esse. Volume seguinte que não tenho → sem próximo.
     const lastRead = list.reduce((acc, b, i) => (b.status === 'lido' ? i : acc), -1);
@@ -240,7 +242,8 @@ export function shelfInsights(catalog: Book[], readings: Reading[], now = new Da
     const volumes: VolumeState[] = total
       ? Array.from({ length: total }, (_, i) => state(list.find((b) => b.series_index === i + 1 && (b.owned || b.status === 'lido' || b.status === 'abandonado'))))
       : list.map(state);
-    const os = { name: list[0].series!, read, total, next, missing, volumes };
+    const rating = seriesRating(list, list.flatMap((b) => finishedOf.get(b.id) ?? []));
+    const os = { name: list[0].series!, read, total, next, missing, volumes, rating };
     openSeries.push(os);
     if (next) {
       nextIds.set(next.id, os);

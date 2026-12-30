@@ -1,3 +1,4 @@
+import { SeriesRating } from '../components/SeriesRating';
 import { ShelfEventDateModal } from '../components/ShelfEventDateModal';
 import { isArchived, isOwned, currentShelfEvents, eventLabels, newEvent } from '../lib/shelfEvents';
 import { useEffect, useState } from 'react';
@@ -10,7 +11,7 @@ import { ProgressTracker } from '../components/ProgressTracker';
 import { progressMode } from '../lib/progress';
 import { ChipGroup, Cover, Empty, FORMAT_OPTIONS, FormatPill, HeartInput, Modal, STATUS_OPTIONS, Fav, StarInput, Stars, StatusPill } from '../components/ui';
 import type { BookExitReason, BookStatus, Reading, ReadingFormat, ShelfEvent } from '../lib/types';
-import { fmtDate, readingYear, seriesBooks, seriesPosition, seriesTotal } from '../lib/util';
+import { seriesRating, fmtDate, readingDateKey, readingYear, seriesBooks, seriesPosition, seriesTotal } from '../lib/util';
 import { STATUS_DOT } from '../lib/types';
 import { useLibrary } from '../store/library';
 
@@ -63,7 +64,7 @@ export default function BookDetail() {
 
   const mine = readings
     .filter((r) => r.book_id === book.id)
-    .sort((a, b) => (b.finished_at ?? b.started_at ?? String(b.year ?? '')).localeCompare(a.finished_at ?? a.started_at ?? String(a.year ?? '')));
+    .sort((a, b) => readingDateKey(b).localeCompare(readingDateKey(a)));
   const active = mine.find((r) => r.status === 'lendo');
   const isLegacy = book.status === 'lido' && !mine.some((r) => r.status === 'lido' && readingYear(r) != null);
   // leitura sem data que guarda só a nota/favorito de um livro legado
@@ -100,22 +101,30 @@ export default function BookDetail() {
   };
 
   const archived = isArchived(book);
-  const seriesCatalog = archived ? books : books.filter((b) => !isArchived(b));
-  const saga = seriesBooks(book, seriesCatalog);
+  const saga = seriesBooks(book, books);
   const seriesSection = () => {
-    if (!book.series || saga.length < 2) return null;
+    if (!book.series) return null;
+    const total = Math.max(seriesTotal(book, saga) ?? 0, saga.length);
+    if (total < 2) return null;
+    const rating = seriesRating(saga, readings);
     const read = saga.filter((b) => b.status === 'lido').length;
     return (
       <section className="card stack" style={{ gap: 10 }}>
-        <div className="row between">
+        <div className="saga-header">
           <span className="eyebrow">Nesta saga</span>
+          {rating && <SeriesRating rating={rating} />}
           <span className="tiny muted">
-            {(() => {
-              const total = seriesTotal(book, seriesCatalog);
-              return total && total > saga.length ? `${read} de ${total} lidos · ${saga.filter(isOwned).length} na estante` : `${read} de ${saga.length} lidos`;
-            })()}
+            {read} de {total} lidos
+            {total > saga.length && ` · ${saga.filter(isOwned).length} na estante`}
           </span>
         </div>
+        {rating && rating.ratedVolumes.length < read && (
+          <span className="saga-note tiny muted">
+            {rating.ratedVolumes.length} de {read} lidos com nota · {rating.ratedVolumes
+              .map((b) => b.series_index == null ? b.title : `#${String(b.series_index).replace('.', ',')}`)
+              .join(' · ')}
+          </span>
+        )}
         <div className="saga-row">
           {saga.map((b) => (
             <Link key={b.id} to={`${base}/livro/${b.id}`} className={`saga-item ${b.id === book.id ? 'on' : ''}`} aria-current={b.id === book.id ? 'page' : undefined}>
@@ -151,7 +160,7 @@ export default function BookDetail() {
         {book.series && (
           <span className="eyebrow" style={{ color: 'var(--wood)' }}>
             {book.series}
-            {seriesPosition(book, seriesCatalog) && ` · ${seriesPosition(book, seriesCatalog)}`}
+            {seriesPosition(book, saga) && ` · ${seriesPosition(book, saga)}`}
           </span>
         )}
         <span className="muted">
@@ -179,7 +188,7 @@ export default function BookDetail() {
         )}
       </div>
 
-      {!archived && seriesSection()}
+      {seriesSection()}
 
       {canEdit && !archived && (
         <ChipGroup scroll soft label="Status do livro" value={book.status} onChange={onStatus} options={STATUS_OPTIONS} />

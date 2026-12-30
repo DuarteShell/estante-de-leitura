@@ -1,3 +1,4 @@
+import { seriesRating } from '../src/lib/util';
 import { strict as assert } from 'node:assert';
 import { test, beforeEach } from 'node:test';
 import { appendQueueDate, queueChanges, readingQueue } from '../src/lib/readingQueue';
@@ -389,4 +390,35 @@ test('a fila de próximas leituras não altera títulos, ordem nem motivos das s
   assert.deepEqual(picks(early, late), expected);
   assert.deepEqual(picks(late, early), expected);
   assert.deepEqual(picks(null, early), expected);
+});
+
+test('média da saga completa considera a última nota de cada volume avaliado', () => {
+  const saga = ['a', 'b', 'c'].map((id) => ({ ...book, id }));
+  const readings = [
+    { ...finished('a', '2026-01-01'), rating: 2 },
+    { ...finished('a', '2026-02-01'), rating: 4.5 },
+    { ...finished('b', null), rating: 4 },
+    finished('c', null),
+    { ...finished('outra', null), rating: 1 }
+  ];
+  assert.deepEqual(seriesRating(saga, readings), { average: 4.25, isFavorite: false, ratedVolumes: saga.slice(0, 2) });
+  assert.equal(seriesRating(saga, []), null);
+});
+
+test('saga em andamento ganha o selo com média 4,5 e inclui o volume vendido já lido', () => {
+  const first: Book = { ...book, id: 'a', series: 'Saga', series_index: 1, series_total: 3, exit_reason: 'vendido', owned: false };
+  const second = { ...book, id: 'b', series: 'Saga', series_index: 2 };
+  const third: Book = { ...second, id: 'c', series_index: 3, status: 'lendo' };
+  const readings = [
+    { ...finished('a', null), rating: 5 },
+    { ...finished('b', null), rating: 4 },
+    { ...finished('c', null), rating: 1 }
+  ];
+  const saga = [first, second, third];
+  const rating = seriesRating(saga, readings);
+  assert.deepEqual(rating, { average: 4.5, isFavorite: true, ratedVolumes: [first, second] });
+  const open = shelfInsights(saga, readings).openSeries[0];
+  assert.equal(open.read, 2);
+  assert.deepEqual(open.rating, rating);
+  assert.equal(seriesRating([first], readings)?.isFavorite, true);
 });

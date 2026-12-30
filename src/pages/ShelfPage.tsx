@@ -380,7 +380,7 @@ export default function ShelfPage() {
               </span>
               {b.series && (
                 <span className="saga-tag">
-                  {b.series} {seriesTag(b, isArchived(b) ? list : activeBooks) ?? ''}
+                  {b.series} {seriesTag(b, books) ?? ''}
                 </span>
               )}
               <span className="tiny muted row" style={{ gap: 6 }}>
