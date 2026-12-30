@@ -20,17 +20,17 @@ function ShelfArt() {
       <svg viewBox="0 0 180 134" fill="none">
         <path d="M17 37h16m-8-8v16M142 16h10m-5-5v10" stroke="var(--gold)" strokeWidth="2" strokeLinecap="round"/>
         <circle cx="166" cy="49" r="2" fill="var(--gold)"/>
-        {['#dfa178', '#eac16e', '#9fbb95', '#f5dbab', '#cf8063'].map((color, i) => (
+        {['var(--wood-l)', 'var(--gold)', 'var(--moss)', 'var(--sage)', 'var(--wood)'].map((color, i) => (
           <g key={color} transform={`translate(${14 + i * 18} 115) rotate(${i === 4 ? 13 : 0})`}>
             <rect y={-[56,72,63,84,70][i]} width="17" height={[56,72,63,84,70][i]} rx="3" fill={color}/>
-            <path d="M3 -8h11M3 -12h11M8 -23v-22" stroke="#664333" opacity=".55" strokeWidth="2"/>
+            <path d="M3 -8h11M3 -12h11M8 -23v-22" stroke="var(--paper)" opacity=".8" strokeWidth="2"/>
           </g>
         ))}
-        <rect x="108" y="103" width="60" height="12" rx="3" fill="#d99b6d"/>
-        <rect x="112" y="91" width="52" height="12" rx="3" fill="#f6db9e"/>
-        <path d="M117 97h44m-49 12h53" stroke="#fff5d7" strokeWidth="5"/>
-        <rect x="3" y="115" width="174" height="7" rx="3" fill="#e6bd89"/>
-        <path d="M12 123h156" stroke="#302f22" strokeWidth="3" opacity=".35"/>
+        <rect x="108" y="103" width="60" height="12" rx="3" fill="var(--wood)"/>
+        <rect x="112" y="91" width="52" height="12" rx="3" fill="var(--gold)"/>
+        <path d="M117 97h44m-49 12h53" stroke="var(--paper)" strokeWidth="5"/>
+        <rect x="3" y="115" width="174" height="7" rx="3" fill="var(--sand)"/>
+        <path d="M12 123h156" stroke="var(--ink)" strokeWidth="3" opacity=".35"/>
       </svg>
     </div>
   );
@@ -40,13 +40,13 @@ function Breakdown({ stats, entries }: { stats: Stats; entries: boolean }) {
   const { counts, previous } = stats;
   const total = entries ? stats.incoming : stats.outgoing;
   const rows = entries ? [
-    { label: 'Compras', value: counts.purchased, before: previous?.purchased },
-    { label: 'Presentes', value: counts.gift, before: previous?.gift },
-    { label: 'Origem não informada', value: counts.added + counts.acquired }
+    { label: 'Compras', color: 'var(--terracotta)', value: counts.purchased, before: previous?.purchased },
+    { label: 'Presentes', color: 'var(--moss-d)', value: counts.gift, before: previous?.gift },
+    { label: 'Origem não informada', color: 'var(--sage)', value: counts.added + counts.acquired }
   ] : [
-    { label: 'Doações', value: counts.donated, before: previous?.donated },
-    { label: 'Vendas', value: counts.sold, before: previous?.sold },
-    { label: 'Outras saídas', value: counts.removed }
+    { label: 'Doações', color: 'var(--moss-d)', value: counts.donated, before: previous?.donated },
+    { label: 'Vendas', color: 'var(--blue)', value: counts.sold, before: previous?.sold },
+    { label: 'Outras saídas', color: 'var(--sand)', value: counts.removed }
   ];
   const first = 100 * rows[0].value / (total || 1);
   const second = 100 * rows[1].value / (total || 1);
@@ -54,13 +54,13 @@ function Breakdown({ stats, entries }: { stats: Stats; entries: boolean }) {
     <section className="card stack">
       <h2>{entries ? 'Como chegaram?' : 'Para onde foram?'}</h2>
       <div className="exit-ring" aria-hidden="true" style={{
-        background: total ? `conic-gradient(var(--donation) ${first}%, var(--sale) 0 ${first + second}%, var(--other) 0)` : 'var(--tan)'
+        background: total ? `conic-gradient(${rows[0].color} ${first}%, ${rows[1].color} 0 ${first + second}%, ${rows[2].color} 0)` : 'var(--tan)'
       }}>
         <div><strong>{fmtNum(total)}</strong>{entries ? (total === 1 ? 'entrada' : 'entradas') : (total === 1 ? 'saída' : 'saídas')}</div>
       </div>
       <div className="exit-key">
-        {rows.map(({label, value, before}) => (
-          <span key={label}>{label}<b>{fmtNum(value)}</b>
+        {rows.map(({label, value, before, color}) => (
+          <span key={label}><i aria-hidden="true" style={{ background: color }} />{label}<b>{fmtNum(value)}</b>
             {before != null && <small>{value === before ? 'igual' : signed(value - before)}</small>}
           </span>
         ))}
@@ -97,10 +97,10 @@ export function ShelfEvolution() {
   const shelf = useMemo(() => shelfProgress(books), [books]);
   const current = shelf.total;
   const groups = [
-    { label: 'Lidos', value: shelf.read, color: 'var(--entry)' },
-    { label: 'Em leitura', value: shelf.inProgress, color: 'var(--sale)' },
-    { label: 'Não iniciados', value: shelf.notStarted, color: '#b9cba6' },
-    { label: 'Abandonados', value: shelf.abandoned, color: 'var(--exit)' }
+    { label: 'Lidos', value: shelf.read, color: 'var(--moss)' },
+    { label: 'Em leitura', value: shelf.inProgress, color: 'var(--blue)' },
+    { label: 'Não iniciados', value: shelf.notStarted, color: 'var(--sage)' },
+    { label: 'Abandonados', value: shelf.abandoned, color: 'var(--wood)' }
   ];
   const totalLabel = `${fmtNum(current)} ${current === 1 ? 'livro' : 'livros'} na estante hoje`;
   const hasBaseline = period === 'all' && counts.legacy > 0;
@@ -120,14 +120,12 @@ export function ShelfEvolution() {
           <ShelfArt />
         </div>
         {hasHistory || hasBaseline ? (
-          <>
-            <div className="collection-numbers">
-              {hasBaseline && <div><b>{fmtNum(counts.legacy)}</b>Legado</div>}
-              <div><b>{fmtNum(incoming)}</b>Entradas</div>
-              <div><b>{fmtNum(outgoing)}</b>Saídas</div>
-              <div><b>{period === 'all' ? fmtNum(balance) : signed(net)}</b>Saldo</div>
-            </div>
-          </>
+          <div className="collection-numbers">
+            {hasBaseline && <div className="collection-legacy"><b>{fmtNum(counts.legacy)}</b>Legado</div>}
+            <div className="collection-incoming"><b>{fmtNum(incoming)}</b>Entradas</div>
+            <div className="collection-outgoing"><b>{fmtNum(outgoing)}</b>Saídas</div>
+            <div className="collection-balance"><b>{period === 'all' ? fmtNum(balance) : signed(net)}</b>Saldo</div>
+          </div>
         ) : (
           <div className="collection-guide">
             <p>
@@ -146,7 +144,7 @@ export function ShelfEvolution() {
           {stats.previous && typeof period === 'number' && (
             <p className="small muted">Variação das quantidades em relação ao mesmo período de {period - 1}, até {new Date(2020, stats.comparisonMonth - 1, 1).toLocaleDateString('pt-BR', { month: 'long' })}.</p>
           )}
-          <div className="pduo">
+          <div className="collection-pair">
             <Breakdown stats={stats} entries />
             <Breakdown stats={stats} entries={false} />
           </div>

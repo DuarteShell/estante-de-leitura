@@ -485,7 +485,7 @@ const GLOBOS: [string, string, string, string][] = [
   ['Rosa', '#EBC9C0', '#FBF8EF', '#C9A14A']
 ];
 
-const Globo: Art = ({ tone }) => {
+export const Globo: Art = ({ tone }) => {
   const [, sea, land, metal] = pick(GLOBOS, tone);
   return (
     <svg width="52" height="80" viewBox="0 0 52 80">

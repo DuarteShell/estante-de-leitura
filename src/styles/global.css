@@ -16,7 +16,16 @@
   --wood: #7a5235;
   --wood-l: #9c6b43;
   --wood-d: #5c3d26;
+  --terracotta: #c4855e;
+  --caramel: #c9a57e;
+  --sand: #e0c49c;
+  --blue: #5e7d8a;
+  --wood-soft: #f1e4d3;
   --gold: #d9a441;
+  --gold-soft: #f6e9c9;
+  --gold-d: #8a5f1a;
+  --blue-soft: #e2eaec;
+  --blue-d: #4a6670;
   --danger: #a3402a;
   --radius: 22px;
   --shadow: 0 6px 18px rgba(92, 61, 38, 0.08);
@@ -223,7 +232,7 @@ h3 { font-size: 17px; }
 .stat .num { font-family: var(--serif); font-size: 28px; font-weight: 600; line-height: 1; }
 .bars { display: flex; align-items: flex-end; gap: 6px; height: 110px; }
 .bars .bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
-.bars .bar i { display: block; width: 100%; border-radius: 8px 8px 3px 3px; background: #c9a57e; min-height: 4px; transition: height 0.4s ease; }
+.bars .bar i { display: block; width: 100%; border-radius: 8px 8px 3px 3px; background: var(--caramel); min-height: 4px; transition: height 0.4s ease; }
 .bars .bar i.now { background: var(--moss); }
 .bars .bar i.zero { background: var(--tan-2); }
 .bars .bar span { font-size: 11px; font-weight: 700; color: var(--bark); }

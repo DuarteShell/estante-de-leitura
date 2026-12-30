@@ -5,15 +5,14 @@ import type { shelfStats } from '../lib/shelfEvents';
 import { fmtNum } from '../lib/util';
 import { useLibrary } from '../store/library';
 import { Icon } from './Icon';
-import { ShelfStack } from './Decor';
-import { ShelfPlants } from './ShelfDecor';
+import { Globo, ShelfPlants } from './ShelfDecor';
 import '../styles/storyShelf.css';
 
 type Stats = ReturnType<typeof shelfStats>;
 const series = [
-  { key: 'purchased', label: 'Compras', color: 'var(--exit)' },
-  { key: 'finished', label: 'Lidos', color: 'var(--entry)' },
-  { key: 'released', label: 'Desapegos', color: '#537d94' }
+  { key: 'purchased', label: 'Compras', color: 'var(--terracotta)' },
+  { key: 'finished', label: 'Lidos', color: 'var(--moss)' },
+  { key: 'released', label: 'Desapegos', color: 'var(--blue)' }
 ] as const;
 
 function StoryDialog({ title, label, children, className = 'story-link', disabled = false }: {
@@ -149,8 +148,8 @@ export function StoryShelf({ stats, monthly }: { stats: Stats; monthly: Stats | 
   const saleTitle = !difference ? 'Empate entre lidos e não lidos'
     : difference > 0 ? 'Você vendeu mais livros lidos' : 'Você vendeu mais livros não lidos';
   const sold = [
-    { label: 'Lidos', list: sales.read, color: 'var(--entry)' },
-    { label: 'Não lidos', list: sales.unread, color: 'var(--sale)' }
+    { label: 'Lidos', list: sales.read, color: 'var(--moss)' },
+    { label: 'Não lidos', list: sales.unread, color: 'var(--blue)' }
   ];
   const { pending, pendingPurchases } = stats;
   const showPurchases = counts.purchased > 0 || pending.length > 0;
@@ -185,8 +184,8 @@ export function StoryShelf({ stats, monthly }: { stats: Stats; monthly: Stats | 
         {!!quiet.length && <p className="small muted">Meses com entradas e sem leituras ou saídas · {quiet.map(d => d.label).join(', ')}</p>}
         {peak > 0 && <div className="recap-peak">
           <svg width="38" height="40" viewBox="0 0 38 40" fill="none" aria-hidden="true">
-            <path d="M10 8H3q0 12 11 12M28 8h7q0 12-11 12M19 24v9M11 35h16" stroke="#a16a30" strokeWidth="3" strokeLinecap="round" />
-            <path d="M8 4h22q0 21-11 21T8 4" fill="#dfaa4f" />
+            <path d="M10 8H3q0 12 11 12M28 8h7q0 12-11 12M19 24v9M11 35h16" stroke="var(--wood-l)" strokeWidth="3" strokeLinecap="round" />
+            <path d="M8 4h22q0 21-11 21T8 4" fill="var(--gold)" />
             <path d="m19 8 2 4 4 .5-3 3 .7 4-3.7-2-3.7 2 .7-4-3-3 4-.5Z" fill="var(--paper)" />
           </svg>
           <div><b>{months.length > 1 ? 'Meses do desapego' : 'Mês do desapego'}</b>
@@ -199,12 +198,12 @@ export function StoryShelf({ stats, monthly }: { stats: Stats; monthly: Stats | 
         </div>}
       </section>
       {(!!counts.sold || showPurchases) && (
-        <div className="recap-pair">
+        <div className="collection-pair recap-pair">
           {!!counts.sold && <section className="card stack">
             <h2>{saleTitle}</h2>
             <div className="sale-chart">
               <div className="exit-ring" style={{
-                background: `conic-gradient(var(--entry) ${100 * sales.read.length / counts.sold}%, var(--sale) 0)`
+                background: `conic-gradient(${sold[0].color} ${100 * sales.read.length / counts.sold}%, ${sold[1].color} 0)`
               }}>
                 <div><strong>{fmtNum(counts.sold)}</strong>{counts.sold === 1 ? 'venda' : 'vendas'}</div>
               </div>
@@ -230,7 +229,7 @@ export function StoryShelf({ stats, monthly }: { stats: Stats; monthly: Stats | 
                 </strong>
                 <p>{counts.purchased ? 'Compras do período ainda na estante sem leitura concluída.' : 'Na estante, à espera de leitura.'}</p>
               </div>
-              <ShelfStack />
+              <span className="purchase-globe" aria-hidden="true"><Globo tone={0} /></span>
             </div>
             {!!pending.length && <StoryDialog title="Leituras pendentes" label={`Ver todas as leituras pendentes (${pending.length})`}>
               <p className="small muted">Inclui todas as entradas do período que continuam na estante sem leitura concluída.</p>

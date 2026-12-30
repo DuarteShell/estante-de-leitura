@@ -12,7 +12,7 @@ import { appendQueueDate, queueChanges, readingQueue } from '../lib/readingQueue
 import { moveId, useDragReorder } from '../lib/useDragReorder';
 import { readingProgress } from '../lib/progress';
 
-const GENRE_COLORS = ['#3F5A39', '#A3B18A', '#7A5235', '#E0C49C', '#5E7D8A', '#C4855E'];
+const GENRE_COLORS = ['var(--moss-d)', 'var(--sage)', 'var(--wood)', 'var(--sand)', 'var(--blue)'];
 const MONTH_NAMES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const MONTH_INITIALS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
@@ -337,7 +337,7 @@ export default function Home() {
   const bestMonth = s.months.indexOf(Math.max(...s.months));
   const monthsSoFar = year === thisYear ? new Date().getMonth() + 1 : 12;
   const genreTotal = s.genres.reduce((a, g) => a + g.n, 0);
-  const topGenres = s.genres.slice(0, 5);
+  const topGenres = s.genres.slice(0, GENRE_COLORS.length);
   const dateLabel = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
@@ -490,10 +490,10 @@ export default function Home() {
             </div>
 
             <div className="grid-stats">
-              <StatCard icon="book" value={String(s.books)} label="livros lidos" bg="#E3E8D5" fg="#4F6B47" />
-              <StatCard icon="pages" value={fmtNum(s.pages)} label="páginas" bg="#F1E4D3" fg="#7A5235" />
-              <StatCard icon="leaf" value={s.avgRating == null ? '—' : fmtRating(Math.round(s.avgRating * 10) / 10)} label="nota média" bg="#F6E9C9" fg="#8A5F1A" />
-              <StatCard icon="user" value={String(s.authors)} label={s.authors === 1 ? 'autor' : 'autores'} bg="#E2EAEC" fg="#4A6670" />
+              <StatCard icon="book" value={String(s.books)} label="livros lidos" bg="var(--sage-l)" fg="var(--moss)" />
+              <StatCard icon="pages" value={fmtNum(s.pages)} label="páginas" bg="var(--wood-soft)" fg="var(--wood)" />
+              <StatCard icon="leaf" value={s.avgRating == null ? '—' : fmtRating(Math.round(s.avgRating * 10) / 10)} label="nota média" bg="var(--gold-soft)" fg="var(--gold-d)" />
+              <StatCard icon="user" value={String(s.authors)} label={s.authors === 1 ? 'autor' : 'autores'} bg="var(--blue-soft)" fg="var(--blue-d)" />
             </div>
 
             {!(goal && year === thisYear) && canEdit && year === thisYear && (
@@ -508,27 +508,27 @@ export default function Home() {
                 <div className="shelf-body">
                   <Ring pct={goalInfo.pct} label="da meta" color="var(--moss)" />
                   <div className="kpis four">
-                    <Kpi icon="book" value={String(s.books)} label={`de ${goal} livros`} bg="#E3E8D5" fg="#4F6B47" />
+                    <Kpi icon="book" value={String(s.books)} label={`de ${goal} livros`} bg="var(--sage-l)" fg="var(--moss)" />
                     <Kpi
                       icon="flag"
                       value={goalInfo.left === 0 ? 'Batida!' : String(goalInfo.left)}
                       label={goalInfo.left === 0 ? 'meta concluída' : goalInfo.left === 1 ? 'livro faltando' : 'livros faltando'}
-                      bg="#F1E4D3"
-                      fg="#7A5235"
+                      bg="var(--wood-soft)"
+                      fg="var(--wood)"
                     />
                     <Kpi
                       icon="readings"
                       value={goalInfo.left === 0 ? `${fmtRating(Math.round(insights.pace * 10) / 10)}` : fmtRating(Math.ceil(goalInfo.perMonth * 10) / 10)}
                       label={goalInfo.left === 0 ? 'livros por mês' : 'por mês até dezembro'}
-                      bg="#F6E9C9"
-                      fg="#8A5F1A"
+                      bg="var(--gold-soft)"
+                      fg="var(--gold-d)"
                     />
                     <Kpi
                       icon="leaf"
                       value={`~${goalInfo.projection}`}
                       label="previsão no ritmo atual"
-                      bg="#E2EAEC"
-                      fg="#4A6670"
+                      bg="var(--blue-soft)"
+                      fg="var(--blue-d)"
                     />
                   </div>
                 </div>

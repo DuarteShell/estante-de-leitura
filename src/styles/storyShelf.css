@@ -12,7 +12,7 @@
   width: 28px; height: 28px; border-radius: 50%; background: var(--moss);
   box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--moss);
 }
-.health-meter i { display: block; background: linear-gradient(90deg,var(--moss),#89aa61); height: 100%; border-radius: inherit; position: relative; }
+.health-meter i { display: block; background: linear-gradient(90deg,var(--moss),var(--leaf)); height: 100%; border-radius: inherit; position: relative; }
 .health-meter::after {
   content: ''; position: absolute; inset: 0 0 auto; height: 6px;
   background: repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),var(--paper) calc(10% - 2px) 10%);
@@ -39,7 +39,7 @@
   padding: 0; display: flex; justify-content: center; align-items: end; gap: 3%;
   flex: 1; min-width: 0; border: none; background: transparent; position: relative; color: var(--ink);
 }
-.recap-plot button:is(:hover,[aria-pressed=true]) { background: #8ea36c24; border-radius: 6px; }
+.recap-plot button:is(:hover,[aria-pressed=true]) { background: var(--sage-l); border-radius: 6px; }
 .recap-plot i { width: 25%; max-width: 22px; border-radius: 4px 4px 0 0; }
 .recap-plot small { position: absolute; top: 100%; padding: 4px 0; font-size: 12px; }
 .recap-plot [aria-pressed=true] small { font-weight: 800; text-decoration: underline; }
@@ -54,7 +54,6 @@
 }
 .story-titles { display: grid; font-size: 14px; margin-top: 6px; }
 .story-titles > :is(a, span) { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; color: var(--moss-d); }
-.recap-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 298px), 1fr)); gap: 16px; }
 .recap-pair h2 { font-size: 19px; text-wrap: balance; }
 .sale-chart { display: flex; align-items: center; gap: clamp(12px, 2vw, 20px); }
 .sale-chart .exit-ring { width: min(42%, 120px); margin: 0; flex-shrink: 0; }
@@ -69,6 +68,8 @@
 .sale-option strong { grid-column: 1; font-size: 14px; }
 .sale-option > svg { grid-area: 1 / 2 / 3; }
 .purchase-flow { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 14px; }
+.purchase-globe { flex: 0 0 76px; }
+.purchase-globe svg { display: block; width: 100%; height: auto; }
 .purchase-flow strong { color: var(--moss-d); font: 600 32px/1.1 var(--serif); }
 .purchase-flow small { font-size: 20px; }
 .purchase-flow p { margin-top: 4px; color: var(--ink-2); }

@@ -1,44 +1,42 @@
-.collection-profile {
-  --entry: #54764e;
-  --exit: #bd6944;
-  --donation: #527973;
-  --sale: #c58349;
-  --other: #a99a7e;
-  gap: 16px;
-}
+.collection-profile { gap: 16px; }
+.collection-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 298px), 1fr)); gap: 16px; }
 .collection-profile p { margin: 0; }
 .card.collection-hero {
   padding: 16px clamp(16px, 3vw, 26px) 20px;
 }
 .collection-intro { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.collection-intro h2 { font-size: clamp(23px, 3.5vw, 30px); margin: 6px 0; text-wrap: balance; }
+.collection-intro h2 { color: var(--moss-d); font-size: clamp(23px, 3.5vw, 30px); margin: 6px 0; text-wrap: balance; }
 .collection-intro p { font-size: 14px; color: var(--ink-2); }
 .collection-art { width: 30%; max-width: 156px; flex-shrink: 0; position: relative; }
 .collection-art svg { width: 100%; height: auto; display: block; }
 .collection-art svg:first-child { position: absolute; width: 30%; right: 8%; bottom: 31%; }
-.collection-numbers, .collection-guide { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line-2); }
-.collection-numbers { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.collection-profile .collection-formula { text-align: center; margin-top: 12px; }
-@media (max-width: 380px) {
-  .collection-numbers:has(> div:nth-child(4)) { grid-auto-flow: row; grid-template-columns: 1fr 1fr; row-gap: 12px; }
-  .collection-numbers > div:nth-child(3):not(:last-child) { border-left: none; }
+.collection-numbers {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  margin-top: 14px; gap: clamp(6px, 1vw, 12px);
 }
-.collection-numbers div { display: grid; justify-items: center; font-size: 13px; color: var(--ink-2); }
-.collection-numbers div + div { border-left: 1px solid var(--line-2); }
-.collection-numbers b { font: 600 26px/1.2 var(--serif); color: var(--moss-d); }
-.collection-numbers div:nth-last-child(2) b { color: var(--wood); }
-.collection-numbers div:last-child b { color: var(--ink); }
+.collection-numbers div {
+  display: grid; justify-items: center; gap: 2px; padding: 9px 2px;
+  border-radius: 14px; font-size: 13px; font-weight: 700; color: var(--ink-2);
+}
+.collection-numbers b { color: var(--ink); font: 600 26px/1.2 var(--serif); }
+.collection-legacy { background: var(--blue-soft); }
+.collection-incoming { background: var(--sage-l); }
+.collection-outgoing { background: var(--wood-soft); }
+.collection-balance { background: var(--gold-soft); }
+@media (max-width: 440px) {
+  .collection-numbers:has(.collection-legacy) { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .collection-numbers div { font-size: 12px; }
+  .collection-numbers b { font-size: 22px; }
+}
+.collection-guide { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line-2); }
 .collection-guide { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .collection-guide p { flex: 1 1 260px; color: var(--ink-2); font-size: 14px; }
 .exit-key span { display: flex; align-items: center; gap: 7px; font-size: 13px; }
-.exit-key span::before { content: ''; width: 10px; height: 10px; border-radius: 50%; }
+.exit-key i { width: 10px; height: 10px; border-radius: 50%; }
 .exit-ring { width: 154px; aspect-ratio: 1; display: grid; place-items: center; margin: 4px auto; border-radius: 50%; }
 .exit-ring div { width: 72%; aspect-ratio: 1; background: var(--paper); border-radius: 50%; display: grid; place-content: center; text-align: center; font-size: 13px; }
 .exit-ring strong { font: 600 32px/1.1 var(--serif); }
 .exit-key { display: grid; gap: 8px; }
-.exit-key span::before { background: var(--donation); }
-.exit-key span:nth-child(2)::before { background: var(--sale); }
-.exit-key span:nth-child(3)::before { background: var(--other); }
 .exit-key b { margin-left: auto; font-size: 15px; }
 @media (max-width: 520px) {
   .collection-intro { min-height: 110px; }
@@ -49,7 +47,7 @@
 .collection-split { display: flex; height: 20px; border-radius: 8px; overflow: hidden; }
 .collection-key { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
 .collection-key > div { padding: 10px 4px; background: var(--cream); border-radius: 12px; text-align: center; }
-.collection-key dt { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; }
+.collection-key dt { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
 .collection-key i { flex: 0 0 10px; height: 10px; border-radius: 50%; }
 .collection-key dd { margin: 4px 0 0; font: 600 24px/1.1 var(--serif); }
 @media (min-width: 620px) {
