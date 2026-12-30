@@ -59,9 +59,3 @@
   .collection-key dt { font-size: 12px; gap: 4px; }
 }
 .exit-key small { padding: 2px 6px; border-radius: 8px; color: var(--bark); background: var(--tan); font-size: 12px; }
-.pending-books { font-size: 14px; }
-.pending-books summary { cursor: pointer; font-weight: 800; color: var(--moss-d); }
-.pending-books p { margin: 8px 0; }
-.pending-books a { display: block; padding: 8px 0; border-top: 1px solid var(--line); }
-.purchase-flow { border-left: 4px solid var(--leaf); padding-left: 12px; font-size: 14px; }
-.purchase-flow p { margin-top: 4px; color: var(--ink-2); }

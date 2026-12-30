@@ -34,7 +34,8 @@ export function Layout() {
     { to: base, label: 'Início', icon: 'home', end: true },
     { to: `${base}/leituras`, label: 'Leituras', icon: 'readings' },
     { to: `${base}/estante`, label: 'Estante', icon: 'shelf' },
-    { to: `${base}/perfil`, label: 'Perfil', icon: 'user' }
+    { to: `${base}/estatisticas`, label: 'Estatísticas', icon: 'chart' },
+    { to: `${base}/perfil`, label: canEdit ? 'Perfil' : 'Sobre', icon: 'user' }
   ];
   const visitingOther = me && profile && me.id !== profile.id;
   const cls = (active: boolean) => `nav-item ${active ? 'active' : ''}`;
@@ -54,9 +55,11 @@ export function Layout() {
         <Link to={`${base}/estante?f=desejo`} className={cls(wishActive)}>
           <Icon name="heart" /> Lista de desejos
         </Link>
-        <NavLink to={`${base}/perfil`} className={({ isActive }) => cls(isActive)}>
-          <Icon name="user" /> {canEdit ? 'Perfil de leitor' : 'Sobre'}
-        </NavLink>
+        {items.slice(3).map((it) => (
+          <NavLink key={it.to} to={it.to} className={({ isActive }) => cls(isActive)}>
+            <Icon name={it.icon} /> {it.label}
+          </NavLink>
+        ))}
         {canEdit && (
           <Link to={`${base}/adicionar`} className="btn btn-primary nav-add-wide">
             <Icon name="plus" /> Adicionar livro
@@ -118,7 +121,7 @@ export function Layout() {
         {items.slice(2).map((it) => (
           <NavLink key={it.to} to={it.to} className={({ isActive }) => cls(isActive)}>
             <Icon name={it.icon} />
-            {it.label === 'Perfil' && !canEdit ? 'Sobre' : it.label}
+            {it.label}
           </NavLink>
         ))}
       </nav>

@@ -316,7 +316,6 @@ export function shelfInsights(catalog: Book[], readings: Reading[], now = new Da
   /** 3 vagas: até 2 sagas e 1 livro solto (que não pertence a saga nenhuma); sem solto suficiente, as sagas ocupam o resto (e vice-versa) */
   const rank = (list: Book[]) => {
     const sorted = list
-      .filter((b) => !b.queued_at)
       .map((b) => ({ b, s: score(b), w: affinity(b) }))
       .filter((x): x is { b: Book; s: Suggestion; w: number } => !!x.s)
       .sort(compare);

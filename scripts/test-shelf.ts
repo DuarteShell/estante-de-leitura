@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test, beforeEach } from 'node:test';
+import { appendQueueDate, queueChanges, readingQueue } from '../src/lib/readingQueue';
 import { LocalBackend, LOCAL_USERNAME } from '../src/lib/backend';
 import { booksWithCurrentExits, canReadNext, isOwned, matchesShelfFilter, isArchived, baseline, eventTimestamp, initialEntry, eventMonth, markPreviousExits, newEvent, normalizePossession, possession, restoreEvents, shelfStats } from '../src/lib/shelfEvents';
 import { shelfInsights, yearStats } from '../src/lib/stats';
@@ -283,3 +284,109 @@ for (const reason of ['vendido', 'doado'] as const) {
     assert.equal(shelfInsights([first, acquired], []).openSeries[0].next?.id, acquired.id);
   });
 }
+
+test('retrospectiva separa compras e preserva empates entre meses sem incluir remoções', () => {
+  const events = (['sold', 'donated', 'removed', 'sold', 'gift', 'purchased', 'sold'] as const)
+    .map((type, i) => newEvent({ ...book, id: String(i) }, type,
+      eventTimestamp(['2025-04', '2026-04', '2026-04', '2026-03', '2026-03', '2026-03', '2026-05'][i])));
+  const stats = shelfStats(events, 'all', '2026-04', [], [
+    finished('0', '2024-01-03'), finished('3', null), finished('5', '2026-03-01')
+  ]);
+  assert.deepEqual(stats.peakMonths, ['2025-04', '2026-03', '2026-04']);
+  assert.equal(stats.peak, 1);
+  assert.deepEqual(stats.purchases, ['5']);
+  assert.equal(stats.chartData.find(p => p.label === '2026')!.released, 2);
+  assert.equal(stats.chartData.find(p => p.label === '2026')!.purchased, 1);
+  assert.deepEqual(stats.sales, { read: ['0', '3'], unread: [] });
+});
+
+test('venda antes da leitura e recompra preservam o histórico de posse', () => {
+  const events = [newEvent(book, 'sold', eventTimestamp('2026-03')),
+    newEvent(book, 'purchased', eventTimestamp('2026-06'))];
+  const afterSale = finished(book.id, '2026-05-01');
+  const beforePurchase = finished(book.id, '2026-01-01');
+  const stats = shelfStats(events, 2026, '2026-08', [book], [afterSale]);
+  assert.equal(stats.finished, 0);
+  assert.deepEqual(stats.sales.read, [book.id]);
+  const repurchased = shelfStats(events, 2026, '2026-08', [book], [beforePurchase, afterSale, finished(book.id, '2026-07-10')]);
+  assert.equal(repurchased.chartData[6].finished, 1);
+  assert.equal(repurchased.chartData[4].finished, 0);
+  assert.deepEqual(repurchased.sales.read, [book.id]);
+  assert.equal(shelfStats(events.slice(1), 2026, '2026-08', [book], [beforePurchase]).finished, 0);
+});
+
+test('saúde atual conta cada título uma vez, mesmo quando lido e vendido', () => {
+  const abandoned: Book = { ...book, id: 'a', status: 'abandonado' };
+  const sold: Book = { ...book, id: 'b', owned: false, exit_reason: 'vendido' };
+  const donated: Book = { ...abandoned, id: 'c', owned: false, exit_reason: 'doado' };
+  const health = shelfStats([], 2021, '2026-08', [
+    book, abandoned, sold, donated, { ...book, id: 'd', status: 'desejo' }, { ...book, id: 'e', owned: false }
+  ]).health;
+  assert.deepEqual(health, { total: 4, read: 1, released: 1, readAndReleased: 1, waiting: [], abandoned: [abandoned] });
+});
+
+test('só sugere não iniciados há pelo menos um ano desde a última entrada conhecida', () => {
+  const old: Book = { ...book, status: 'nao_lido' };
+  const recent = { ...old, id: 'recent' };
+  const legacy = { ...old, id: 'legacy' };
+  const events = [initialEntry(old, 'gift', '2025-03')!, initialEntry(recent, 'purchased', '2024-08')!,
+    initialEntry(recent, 'purchased', '2025-04')!, newEvent(legacy, 'legacy', null)];
+  assert.deepEqual(shelfStats(events, 'all', '2026-03', [old, recent, legacy]).health.waiting, [old]);
+});
+
+test('vendas separam lidos e não lidos mesmo sem data ou ano de leitura', () => {
+  const books: Book[] = [book, { ...book, id: 'sem-data', status: 'nao_lido' },
+    { ...book, id: 'abandonado', status: 'abandonado' }];
+  const events = books.map(b => newEvent(b, 'sold', eventTimestamp('2025-04')));
+  const stats = shelfStats(events, 2025, '2026-01', books, [{ ...finished('sem-data', null), year: null }]);
+  assert.deepEqual(stats.sales, { read: [book.id, 'sem-data'], unread: ['abandonado'] });
+});
+
+test('a fila salva movimentos para o início, meio e fim sem reorganizar a estante', async () => {
+  const books = ['a', 'b', 'c', 'd'].map((id, i): Book => ({
+    ...book, id, status: 'nao_lido', shelf_position: i,
+    queued_at: new Date(Date.UTC(2026, 0, i + 1)).toISOString()
+  }));
+  await backend.insertBooks(books);
+  const original = await read();
+  async function move(id: string, index: number, expected: string) {
+    const changes = queueChanges(readingQueue((await read()).books), id, index);
+    assert.equal(changes.length, 1);
+    for (const change of changes) await backend.updateBook(change.id, { queued_at: change.queued_at });
+    const saved = await read();
+    assert.equal(readingQueue(saved.books).map(b => b.id).join(''), expected);
+    assert.deepEqual(saved.books.map(b => b.shelf_position), [0, 1, 2, 3]);
+    assert.deepEqual(saved.shelf_events, original.shelf_events);
+  }
+  await move('d', 0, 'dabc');
+  await move('a', 2, 'dbac');
+  await move('d', 3, 'bacd');
+});
+
+test('a fila aceita datas empatadas e inclui o próximo livro no fim', () => {
+  const books = ['c', 'b', 'a'].map((id): Book => ({
+    ...book, id, status: 'abandonado', queued_at: '2099-01-01T00:00:00.000Z'
+  }));
+  const queue = readingQueue(books);
+  assert.deepEqual(queueChanges(queue, 'b', 1), []);
+  const changes = queueChanges(queue, 'c', 1);
+  const reordered = readingQueue(books.map(b => ({ ...b, ...changes.find(c => c.id === b.id) })));
+  assert.deepEqual(reordered.map(b => b.id), ['a', 'c', 'b']);
+  assert.ok(Date.parse(appendQueueDate(reordered)) > Date.parse(reordered[2].queued_at!));
+});
+
+test('a fila de próximas leituras não altera títulos, ordem nem motivos das sugestões', () => {
+  const first = { ...book, series: 'Saga', series_index: 1, author: 'Autora' };
+  const next: Book = { ...first, id: 'volume-2', series_index: 2, status: 'nao_lido' };
+  const solo: Book = { ...book, id: 'avulso', author: first.author, status: 'nao_lido' };
+  const picks = (a: string | null, b: string | null) =>
+    shelfInsights([first, { ...next, queued_at: a }, { ...solo, queued_at: b }], [])
+      .suggestions.map(s => [s.book.id, s.reason]);
+  const expected = picks(null, null);
+  assert.deepEqual(expected.map(([id]) => id), [next.id, solo.id]);
+  const early = '2026-01-01T00:00:00Z';
+  const late = '2026-02-01T00:00:00Z';
+  assert.deepEqual(picks(early, late), expected);
+  assert.deepEqual(picks(late, early), expected);
+  assert.deepEqual(picks(null, early), expected);
+});

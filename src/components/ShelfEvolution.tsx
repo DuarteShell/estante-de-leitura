@@ -1,4 +1,4 @@
-import { StoryShelf } from './StoryShelf';
+import { ShelfHealth, StoryShelf } from './StoryShelf';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { shelfProgress } from '../lib/stats';
@@ -33,29 +33,6 @@ function ShelfArt() {
         <path d="M12 123h156" stroke="#302f22" strokeWidth="3" opacity=".35"/>
       </svg>
     </div>
-  );
-}
-
-function Flow({ stats, base }: { stats: Stats; base: string }) {
-  const { pending, pendingPurchases, counts } = stats;
-  if (!counts.purchased && !pending.length) return null;
-  return (
-    <section className="card stack">
-      <h2>Compras e leituras pendentes</h2>
-      {counts.purchased > 0 && (
-        <div className="purchase-flow">
-          <b>{fmtNum(counts.purchased)} {counts.purchased === 1 ? 'compra registrada' : 'compras registradas'}</b>
-          <p>{pendingPurchases ? `${pendingPurchases === 1 ? '1 livro continua' : fmtNum(pendingPurchases) + ' livros continuam'} na estante sem leitura concluída.` : 'Nenhuma dessas compras está na estante sem leitura concluída.'}</p>
-        </div>
-      )}
-      {pending.length > 0 && (
-        <details className="pending-books">
-          <summary>Ver livros que ainda aguardam leitura ({pending.length})</summary>
-          <p className="small muted">Livros que entraram neste período e continuam na estante sem leitura concluída.</p>
-          {pending.map(b => <Link key={b.id} to={`${base}/livro/${b.id}`}>{b.title}</Link>)}
-        </details>
-      )}
-    </section>
   );
 }
 
@@ -162,10 +139,10 @@ export function ShelfEvolution() {
           </div>
         )}
       </section>
+      <ShelfHealth health={stats.health} />
       {(hasHistory || stats.finished > 0) && (
         <>
           <StoryShelf key={filter} stats={stats} monthly={period === 'all' ? monthly : stats} />
-          <Flow stats={stats} base={base} />
           {stats.previous && typeof period === 'number' && (
             <p className="small muted">Variação das quantidades em relação ao mesmo período de {period - 1}, até {new Date(2020, stats.comparisonMonth - 1, 1).toLocaleDateString('pt-BR', { month: 'long' })}.</p>
           )}

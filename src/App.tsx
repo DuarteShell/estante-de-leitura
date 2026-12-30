@@ -7,6 +7,7 @@ import Home from './pages/Home';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Profile from './pages/Profile';
+import Statistics from './pages/Statistics';
 import Readings from './pages/Readings';
 import ShelfPage from './pages/ShelfPage';
 import SignUp from './pages/SignUp';
@@ -92,6 +93,7 @@ function Routing() {
           <Route path="leituras" element={<Readings />} />
           <Route path="estante" element={<ShelfPage />} />
           <Route path="livro/:id" element={<BookDetail />} />
+          <Route path="estatisticas" element={<Statistics />} />
           <Route path="perfil" element={<Profile />} />
           <Route path="adicionar" element={<AddBook />} />
           <Route path="importar" element={<Import />} />

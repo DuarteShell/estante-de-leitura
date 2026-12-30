@@ -167,6 +167,19 @@ export function initialEntry(book: Book, origin: EntryOrigin, date?: string) {
   return newEvent(book, origin || 'added', date ? eventTimestamp(date, book.created_at) : book.created_at);
 }
 
+type Movement = { date: string; exit: boolean };
+
+// Uma saída sem entrada anterior pressupõe posse. O mês da saída ainda conta.
+function heldDuring(history: Movement[], start: string, end: string) {
+  let held = !history.length || history[0].exit;
+  for (const move of history) {
+    if (move.date > end) break;
+    if (move.date >= start) return true;
+    held = !move.exit;
+  }
+  return held;
+}
+
 export function shelfStats(events: ShelfEvent[], period: Period, today = eventMonth(new Date().toISOString()),
   books: Book[] = [], readings: Reading[] = []) {
   const [yearNow, monthNow] = today.split('-').map(Number);
@@ -174,7 +187,18 @@ export function shelfStats(events: ShelfEvent[], period: Period, today = eventMo
   const previous = { purchased: 0, gift: 0, sold: 0, donated: 0 };
   const movements = () => ({ entries: [] as string[], exits: [] as string[] });
   const totals = movements();
-  const makeBucket = () => ({ ...movements(), read: new Set<string>(), circulating: new Set<string>() });
+  const purchases: string[] = [];
+  const releases: string[] = [];
+  const releaseMonths = new Map<string, number>();
+  const sales = { read: [] as string[], unread: [] as string[] };
+  // O período filtra as vendas. A classificação usa o estado atual do livro.
+  const readIds = new Set(books.filter(b => b.status === 'lido').map(b => b.id));
+  for (const r of readings) {
+    if (r.status !== 'lido') continue;
+    const date = r.finished_at?.slice(0, 7) || String(r.year ?? '');
+    if (date <= today) readIds.add(r.book_id);
+  }
+  const makeBucket = () => ({ ...movements(), purchased: 0, released: 0, read: new Set<string>(), circulating: new Set<string>() });
   const buckets = new Map<number, ReturnType<typeof makeBucket>>();
   function bucket(year: number, month: number) {
     const key = period === 'all' ? year : month;
@@ -186,6 +210,12 @@ export function shelfStats(events: ShelfEvent[], period: Period, today = eventMo
   }
   const owned = new Map(books.filter(b => possession(b) === 'na_estante').map(b => [b.id, b]));
   const shelfIds = new Set(owned.keys());
+  const histories = new Map<string, Movement[]>();
+  function record(id: string, date: string, exit: boolean) {
+    const history = histories.get(id) ?? [];
+    history.push({ date, exit });
+    histories.set(id, history);
+  }
   const latest = new Map<string, ShelfEvent>();
   const entered = new Set<string>();
   const read = new Set<string>();
@@ -196,13 +226,16 @@ export function shelfStats(events: ShelfEvent[], period: Period, today = eventMo
   for (const e of events) {
     if (e.event_type === 'legacy') {
       shelfIds.add(e.book_id);
+      record(e.book_id, '', false);
       if (period === 'all' || period === 'legado') counts.legacy++;
       continue;
     }
     if (!e.occurred_at || period === 'legado') continue;
-    const [year, month] = eventMonth(e.occurred_at).split('-').map(Number);
+    const date = eventMonth(e.occurred_at);
+    const [year, month] = date.split('-').map(Number);
     if (year > yearNow || (year === yearNow && month > monthNow)) continue;
     shelfIds.add(e.book_id);
+    record(e.book_id, date, isExit(e.event_type));
     if (typeof period === 'number' && year === period - 1 && month <= comparisonMonth) {
       hasPrevious = true;
       const type = e.event_type;
@@ -215,6 +248,18 @@ export function shelfStats(events: ShelfEvent[], period: Period, today = eventMo
     if (period !== 'all' && year !== period) continue;
     counts[e.event_type]++;
     const point = bucket(year, month);
+    if (e.event_type === 'purchased') {
+      point.purchased++;
+      purchases.push(e.book_id);
+    }
+    if (e.event_type === 'sold' || e.event_type === 'donated') {
+      point.released++;
+      releases.push(e.book_id);
+      releaseMonths.set(date, (releaseMonths.get(date) ?? 0) + 1);
+    }
+    if (e.event_type === 'sold') {
+      sales[readIds.has(e.book_id) ? 'read' : 'unread'].push(e.book_id);
+    }
     if (isExit(e.event_type)) {
       point.exits.push(e.book_id);
       totals.exits.push(e.book_id);
@@ -227,7 +272,9 @@ export function shelfStats(events: ShelfEvent[], period: Period, today = eventMo
       entered.add(e.book_id);
     }
   }
-  const previouslyRead = new Set<string>();
+  for (const history of histories.values()) {
+    history.sort((a, b) => a.date.localeCompare(b.date) || Number(b.exit) - Number(a.exit));
+  }
   let withoutMonth = 0;
   for (const r of readings) {
     if (r.status !== 'lido' || !shelfIds.has(r.book_id)) continue;
@@ -235,8 +282,9 @@ export function shelfStats(events: ShelfEvent[], period: Period, today = eventMo
     if (year && year > yearNow) continue;
     const month = Number(r.finished_at?.slice(5, 7));
     if (year === yearNow && month > monthNow) continue;
-    previouslyRead.add(r.book_id);
     if (!year || (period !== 'all' && year !== period)) continue;
+    const date = r.finished_at?.slice(0, 7);
+    if (!heldDuring(histories.get(r.book_id) ?? [], date || year + '-01', date || year + '-12')) continue;
     read.add(r.book_id);
     circulating.add(r.book_id);
     if (!month) withoutMonth++;
@@ -248,7 +296,7 @@ export function shelfStats(events: ShelfEvent[], period: Period, today = eventMo
   }
   const pending = books.filter(b => {
     const entry = latest.get(b.id);
-    return entry && entered.has(b.id) && owned.has(b.id) && !previouslyRead.has(b.id) && b.status !== 'lido' &&
+    return entry && entered.has(b.id) && owned.has(b.id) && !readIds.has(b.id) &&
       (period === 'all' || Number(eventMonth(entry.occurred_at).slice(0, 4)) === period);
   });
   const pendingPurchases = pending.filter(b => latest.get(b.id)?.event_type === 'purchased').length;
@@ -260,11 +308,29 @@ export function shelfStats(events: ShelfEvent[], period: Period, today = eventMo
     const entries = ids.entries.length;
     const exits = ids.exits.length;
     const finished = values.read.size;
-    return { label, ids, entries, exits, finished, flow: values.circulating.size,
+    return { label, ids, entries, exits, finished, purchased: values.purchased, released: values.released, flow: values.circulating.size,
       title: `${label}: ${entries} entradas, ${finished} livros lidos, ${exits} saídas` };
   });
   const net = incoming - outgoing;
+  const peak = Math.max(0, ...releaseMonths.values());
+  const peakMonths = [...releaseMonths.keys()].filter(date => releaseMonths.get(date) === peak).sort();
+  const active = books.filter(isOwned);
+  const archived = books.filter(isArchived);
+  const hasRead = (b: Book) => readIds.has(b.id);
+  const oneYearAgo = (yearNow - 1) + today.slice(4);
+  const health = {
+    total: active.length + archived.length,
+    read: active.filter(hasRead).length,
+    released: archived.filter(b => !hasRead(b)).length,
+    readAndReleased: archived.filter(hasRead).length,
+    waiting: active.filter(b => {
+      const entry = latest.get(b.id);
+      return entry && b.status === 'nao_lido' && !hasRead(b) && eventMonth(entry.occurred_at) <= oneYearAgo;
+    }),
+    abandoned: active.filter(b => b.status === 'abandonado' && !hasRead(b))
+  };
   return {
+    hasOlderYears: period === 'all' && buckets.size > chartData.length, health, sales, purchases, releases, peak, peakMonths,
     ids: { ...totals, finished: [...read] },
     counts, incoming, outgoing, net, balance: counts.legacy + net, chartData, hasHistory: incoming + outgoing > 0,
     finished: read.size, flow: circulating.size, overlap: read.size + exited.size - circulating.size,

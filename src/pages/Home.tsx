@@ -1,13 +1,15 @@
 import { canReadNext, isArchived, possession } from '../lib/shelfEvents';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { HangingPlant } from '../components/Decor';
+import { HangingPlant, PottedPlant } from '../components/Decor';
 import { Icon, type IconName } from '../components/Icon';
 import { Cover, Empty, Fav, Modal } from '../components/ui';
 import { availableYears, shelfInsights, shelfProgress, yearStats, type OpenSeries, type VolumeState } from '../lib/stats';
 import { FORMAT_SHORT, STATUS_LABEL, type Book } from '../lib/types';
 import { fmtNum, fmtRating, norm } from '../lib/util';
 import { useLibrary } from '../store/library';
+import { appendQueueDate, queueChanges, readingQueue } from '../lib/readingQueue';
+import { moveId, useDragReorder } from '../lib/useDragReorder';
 import { readingProgress } from '../lib/progress';
 
 const GENRE_COLORS = ['#3F5A39', '#A3B18A', '#7A5235', '#E0C49C', '#5E7D8A', '#C4855E'];
@@ -55,6 +57,60 @@ function Ring({ pct, label = 'lida', color = 'var(--leaf)' }: { pct: number; lab
   );
 }
 
+function ShelfSummary({ shelf, insights, base, wishes }: {
+  shelf: ReturnType<typeof shelfProgress>;
+  insights: ReturnType<typeof shelfInsights>;
+  base: string;
+  wishes: number;
+}) {
+  const { read, unread, total, notStarted, inProgress } = shelf;
+  const { pace, monthsToClear } = insights;
+  const pct = unread ? Math.min(shelf.pct, 99) : 100;
+  const milestone = [25, 50, 75, 100].find(n => n > pct) ?? 100;
+  const remaining = Math.ceil(total * milestone / 100) - read;
+  const filter = inProgress ? 'lendo' : notStarted ? 'nao_lido' : 'abandonado';
+  const action = inProgress ? 'Continuar lendo' : notStarted ? 'Escolher uma leitura' : 'Revisitar abandonados';
+
+  return (
+    <section className="card ring-card" aria-label="Estante lida">
+      <div className="shelf-summary">
+        <div className="shelf-summary-progress">
+          <Ring pct={pct} />
+          <div>
+            <span className="eyebrow">Estante lida</span>
+            <strong>{fmtNum(read)} de {fmtNum(total)}</strong>
+            <span>{unread ? `${fmtNum(unread)} por ler` : 'Tudo lido!'}</span>
+            {!!inProgress && <span> · {fmtNum(inProgress)} em leitura</span>}
+          </div>
+        </div>
+        <div className="shelf-summary-numbers">
+          <div>
+            <span><Icon name="readings" size={16} /> Ritmo atual</span>
+            <strong>{fmtRating(pace)}</strong>
+            {pace === 1 ? 'livro por mês' : 'livros por mês'}
+          </div>
+          <div>
+            <span><Icon name="flag" size={16} /> Previsão</span>
+            <strong>{!unread ? 'Concluída' : monthsToClear ? duration(monthsToClear) : '—'}</strong>
+            {!unread ? 'Estante toda lida' : monthsToClear ? 'para ler o restante' : 'Sem leituras no ano'}
+          </div>
+        </div>
+        <div className="shelf-milestone">
+          <div>
+            <span className="eyebrow">{unread ? 'Próximo marco' : 'Estante completa'}</span>
+            <b>{unread
+              ? `${remaining === 1 ? 'Falta 1 livro' : 'Faltam ' + fmtNum(remaining) + ' livros'} para chegar a ${milestone}%`
+              : 'Todos os livros da estante foram lidos!'}</b>
+            {!!unread && <Link to={base + '/estante?f=' + filter}>{action} <Icon name="right" size={13} /></Link>}
+            {!unread && !!wishes && <Link to={base + '/estante?f=desejo'}>Lista de desejos ({wishes}) <Icon name="right" size={13} /></Link>}
+          </div>
+          <PottedPlant size={46} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Kpi({ icon, value, label, bg, fg }: { icon: IconName; value: string; label: string; bg: string; fg: string }) {
   return (
     <div className="kpi" style={{ background: bg }}>
@@ -85,9 +141,31 @@ function NextReads() {
   const [busy, setBusy] = useState(false);
   const [limit, setLimit] = useState(50);
   const available = books.filter(canReadNext);
-  const queued = available
-    .filter((b) => b.queued_at)
-    .sort((a, b) => Date.parse(a.queued_at!) - Date.parse(b.queued_at!));
+  const queued = readingQueue(books);
+  const [savingOrder, setSavingOrder] = useState<string[] | null>(null);
+  const sortable = canEdit && queued.length > 1;
+  const ordered = savingOrder
+    ? [...queued].sort((a, b) => savingOrder.indexOf(a.id) - savingOrder.indexOf(b.id))
+    : queued;
+
+  async function reorder(id: string, order: string[]) {
+    const changes = queueChanges(queued, id, order.indexOf(id));
+    if (!changes.length || busy) return;
+    setBusy(true);
+    setSavingOrder(order);
+    try {
+      for (const change of changes) await updateBook(change.id, { queued_at: change.queued_at });
+    } catch {
+      // A biblioteca já exibe o erro. Volta à ordem salva.
+    } finally {
+      setSavingOrder(null);
+      setBusy(false);
+    }
+  }
+
+  const drag = useDragReorder(sortable && !busy, (id, target) => {
+    reorder(id, moveId(queued.map(book => book.id), id, target));
+  }, '.cover');
 
   if (!canEdit && !queued.length) return null;
 
@@ -100,7 +178,7 @@ function NextReads() {
   async function toggle(book: Book) {
     setBusy(true);
     try {
-      await updateBook(book.id, { queued_at: book.queued_at ? null : new Date().toISOString() });
+      await updateBook(book.id, { queued_at: book.queued_at ? null : appendQueueDate(queued) });
       setOpen(false);
     } catch {
       // A biblioteca já exibe o erro. Mantém a busca para tentar novamente.
@@ -112,7 +190,10 @@ function NextReads() {
   return (
     <section className="card stack" aria-labelledby="next-reads">
       <div className="row between wrap">
-        <h2 className="eyebrow" id="next-reads">Próximas leituras</h2>
+        <div>
+          <h2 className="eyebrow" id="next-reads">Próximas leituras</h2>
+          {sortable && <span className="tiny muted">Arraste as capas para mudar a ordem.</span>}
+        </div>
         {canEdit && (
           <button className="btn btn-sm" disabled={busy} onClick={() => { setQuery(''); setLimit(50); setOpen(true); }}>
             <Icon name="plus" size={16} /> Escolher livro
@@ -120,9 +201,19 @@ function NextReads() {
         )}
       </div>
       {queued.length ? (
-        <div className="next-books">
-          {queued.map((book) => (
-            <div className="next-book" key={book.id}>
+        <div className="next-books" aria-busy={busy} title={sortable ? 'Arraste a capa ou use Alt + ← ou → para mover o livro' : undefined}>
+          {ordered.map((book, index) => (
+            <div key={book.id}
+              className={`next-book${sortable ? ' sortable' : ''}${drag.dragId === book.id ? ' drag-src' : ''}${
+                drag.over?.id === book.id ? (drag.over.after ? ' drop-after' : ' drop-before') : ''}`}
+              {...(sortable ? drag.itemProps(book.id) : {})}
+              onKeyDown={e => {
+                if (!sortable || busy || !e.altKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+                e.preventDefault();
+                const after = e.key === 'ArrowRight';
+                const target = queued[index + (after ? 1 : -1)];
+                if (target) reorder(book.id, moveId(queued.map(b => b.id), book.id, { id: target.id, after }));
+              }}>
               <PickCard book={book} base={base} />
               {canEdit && (
                 <button className="icon-btn" disabled={busy} aria-label={`Remover ${book.title} das próximas leituras`} onClick={() => toggle(book)}>
@@ -291,7 +382,7 @@ export default function Home() {
                   <Link to={`${base}/estante?f=vendido`}><b>{totals.vendido}</b> vendidos</Link> ·{' '}
                   <Link to={`${base}/estante?f=doado`}><b>{totals.doado}</b> doados</Link>
                 </span>
-                <Link className="small" to={`${base}/perfil?aba=estante`}>Ver evolução da estante</Link>
+                <Link className="small" to={`${base}/estatisticas?aba=estante`}>Ver evolução da estante</Link>
               </div>
             </div>
 
@@ -331,41 +422,7 @@ export default function Home() {
                 </section>
               )}
               {shelfPct.total > 0 && (
-                <section className="card stack ring-card" style={{ gap: 14 }}>
-                  <span className="eyebrow">Estante lida</span>
-                  <div className="shelf-body">
-                    <Ring pct={shelfPct.pct} />
-                    <div className="kpis">
-                      <Kpi icon="check" value={String(shelfPct.read)} label={`de ${shelfPct.total} lidos`} bg="#E3E8D5" fg="#4F6B47" />
-                      <Kpi icon="book" value={String(shelfPct.unread)} label={`esperando leitura${shelfPct.inProgress ? ` · ${shelfPct.inProgress} ${shelfPct.inProgress === 1 ? 'leitura' : 'leituras'} em andamento` : ''}`} bg="#F1E4D3" fg="#7A5235" />
-                      <Kpi
-                        icon="flag"
-                        value={shelfPct.unread === 0 ? 'Zerou!' : insights.monthsToClear ? duration(insights.monthsToClear) : '—'}
-                        label={
-                          shelfPct.unread === 0
-                            ? 'pilha vazia'
-                            : insights.monthsToClear
-                              ? `pra zerar · ${fmtRating(Math.round(insights.pace * 10) / 10)}/mês`
-                              : `sem leituras em ${thisYear}`
-                        }
-                        bg="#F6E9C9"
-                        fg="#8A5F1A"
-                      />
-                    </div>
-                  </div>
-                  {shelfPct.unread === 0 ? (
-                    <span className="tip">
-                      <Icon name="check" size={16} /> Todos os livros da estante já foram lidos{totals.desejo ? ` · ${totals.desejo} na lista de desejos` : ''}
-                    </span>
-                  ) : (
-                    shelfPct.pct < 50 &&
-                    shelfPct.unread >= 5 && (
-                      <span className="tip">
-                        <Icon name="leaf" size={16} /> Vale priorizar a estante antes de novas compras
-                      </span>
-                    )
-                  )}
-                </section>
+                <ShelfSummary shelf={shelfPct} insights={insights} base={base} wishes={totals.desejo} />
               )}
             </div>
 
@@ -440,7 +497,7 @@ export default function Home() {
             </div>
 
             {!(goal && year === thisYear) && canEdit && year === thisYear && (
-              <Link to={`${base}/perfil?aba=conta`} className="card flat row" style={{ textDecoration: 'none', color: 'var(--ink)' }}>
+              <Link to={`${base}/perfil`} className="card flat row" style={{ textDecoration: 'none', color: 'var(--ink)' }}>
                 <Icon name="flag" /> <span className="grow">Defina uma meta de leitura para {year}</span> <Icon name="back" size={18} className="flip" />
               </Link>
             )}

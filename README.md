@@ -109,7 +109,7 @@ shelf_events acervo inicial sem data (legado) e entradas, aquisições, vendas e
 Um livro com status `lido` e nenhuma leitura registrada é uma **leitura legado**. As estatísticas por ano usam as leituras.
 Ao cadastrar um livro que você possui, o mês e o ano de entrada vêm preenchidos automaticamente. Você pode ajustá-los antes de salvar ou pelo lápis no histórico. Na ficha do livro, use **Situação na estante** para registrar automaticamente uma entrada ou saída. Se corrigir o motivo da saída, a data original será mantida. Em **Histórico da estante**, você pode registrar, editar ou excluir movimentações sem mudar a posse atual nem as leituras. Para informar a aquisição de um exemplar legado, edite o evento e escolha o mês e o ano. A exclusão do livro também apaga seu histórico.
 
-O **Perfil → Estante** abre no ano atual. Em **Geral**, o saldo começa pelo acervo legado, soma as entradas e desconta as saídas. Os gráficos anuais consideram apenas movimentações com data. O fluxo conta uma vez cada livro da estante lido ou retirado no período. Releituras e saídas do mesmo título não duplicam esse total. Leituras com apenas o ano informado entram no total anual. A lista de pendências mostra os livros cuja última entrada ocorreu no período e que continuam na estante sem o status de lido.
+A aba **Estatísticas → Estante** abre no ano atual. Em **Geral**, o saldo começa pelo acervo legado, soma as entradas e desconta as saídas. Os gráficos anuais consideram apenas movimentações com data. O fluxo conta uma vez cada livro da estante lido ou retirado no período. Releituras e saídas do mesmo título não duplicam esse total. Leituras com apenas o ano informado entram no total anual. A lista de pendências mostra os livros cuja última entrada ocorreu no período e que continuam na estante sem o status de lido.
 
 No cadastro ou na edição de uma entrada, informe a origem **Compra** ou **Presente** se souber. Os demais registros ficam em **Origem não informada**. A comparação anual usa os mesmos meses do ano anterior quando há histórico disponível.
 
@@ -125,6 +125,6 @@ src/
   store/        estado global da biblioteca (React context)
   components/   estante, capas, estrelas, formulários, leitor de código de barras, ilustrações
   pages/        Página inicial, Criar estante, Entrar, e por usuário (/u/:usuario):
-                Início, Leituras, Estante, Adicionar, Livro, Importar, Perfil
+                Início, Leituras, Estante, Adicionar, Livro, Importar, Estatísticas, Perfil
 supabase/schema.sql
 ```
