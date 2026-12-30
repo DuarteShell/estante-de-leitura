@@ -243,7 +243,6 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     if (!canEdit || !userId || !viewing || data.passportUnavailable || data.profile?.username !== viewing) return;
     const saved = data.stamps ?? [];
     const timer = window.setTimeout(async () => {
-      if (saved.length === 80) return;
       const missing = newStamps(saved, evaluatePassport(data).stamps, data.books);
       if (!missing.length) return;
       try {

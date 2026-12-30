@@ -3,6 +3,8 @@ const sample = document.querySelector('#sample')
 const dialog = document.querySelector('dialog')
 const mobile = matchMedia('(max-width:760px)')
 const stamps = collections.flatMap(c => c.stamps)
+const byId = new Map(stamps.map(row=>[row[0],row]))
+let group = 0
 const pilot = ['20','27','59','38','02','01']
 const number = n => String(n).padStart(2,'0')
 function read(key) {
@@ -16,22 +18,22 @@ let color = colors.find(([name]) => name === read('capa')) || colors[0]
 let page = 'cover'
 const earned = id => sample.value === 'full' || (sample.value === 'pilot' && pilot.includes(id))
 const total = list => list.filter(([id]) => earned(id)).length
-const secret = id => Number(id) >= 73 && !earned(id)
+const secret = id => Number(id) >= 73 && Number(id) <= 80 && !earned(id)
 
 function tile(id) {
-  const [,,,illustration] = stamps[Number(id)-1]
+  const [,,,illustration] = byId.get(id)
   const image = earned(id)
     ? '<img alt="'+illustration+'" src="../../public/passaporte/'+id+'.webp">'
     : '<span class="blank '+(secret(id)?'secret':'')+'">'+(secret(id)?'?':id)+'</span>'
   return '<span class="art">'+image+'</span>'
 }
 function recent() {
-  const ids = sample.value === 'full' ? ['80','79','78'] : pilot.filter(earned).slice(0,3)
+  const ids = sample.value === 'full' ? ['96','95','94'] : pilot.filter(earned).slice(0,3)
   if (!ids.length) return '<p>Seu primeiro selo pode começar com uma frase que você queira guardar.</p>'
-  return '<div class="recent">'+ids.map(id=>'<button data-id="'+id+'" aria-label="'+stamps[id-1][1]+'">'+tile(id)+'</button>').join('')+'</div>'
+  return '<div class="recent">'+ids.map(id=>'<button data-id="'+id+'" aria-label="'+byId.get(id)[1]+'">'+tile(id)+'</button>').join('')+'</div>'
 }
 function detail(id) {
-  const [,name,rule,,phrase] = stamps[id-1]
+  const [,name,rule,,phrase] = byId.get(id)
   const state = earned(id) ? 'Conquistado' : 'A descobrir'
   document.querySelector('#info').innerHTML = tile(id)+'<small>Nº '+id+' · '+state+'</small><h2>'+
     (secret(id)?'Selo secreto':name)+'</h2><p>'+(secret(id)?'Uma surpresa para descobrir durante suas leituras.':rule)+'</p>'+
@@ -60,8 +62,8 @@ function start() {
 }
 function identity() {
   return '<article class="page identity"><small>Identificação</small><img src="../../public/passaporte/gato.svg" alt="">'+
-    '<h2>Shelle</h2><p>@shelle · Na estante desde 2026</p><strong>'+total(stamps)+' de 80 selos</strong>'+
-    '<progress aria-label="Selos conquistados" max="80" value="'+total(stamps)+'"></progress>'+
+    '<h2>Shelle</h2><p>@shelle · Na estante desde 2026</p><strong>'+total(stamps)+' de '+stamps.length+' selos</strong>'+
+    '<progress aria-label="Selos conquistados" max="'+stamps.length+'" value="'+total(stamps)+'"></progress>'+
     '<small>Últimas conquistas</small>'+recent()+'<button class="primary" data-page="1">Ver primeira coleção →</button></article>'
 }
 function indexPage() {
@@ -77,6 +79,11 @@ function collection(n) {
       items.map(([id,name])=>'<button data-id="'+id+'">'+tile(id)+
         '<span>'+(secret(id)?'Selo secreto':name)+'</span></button>').join('')+'</div></article>'
   }
+  if (mobile.matches && c.groups) {
+    const tabs = '<div class="themes" role="group" aria-label="Tema">'+c.groups.map((label,i)=>
+      '<button data-group="'+i+'" aria-pressed="'+(group===i)+'">'+label+'</button>').join('')+'</div>'
+    return sheet(heading+tabs,c.stamps.slice(group*4,group*4+4))
+  }
   if (mobile.matches) return sheet(heading+phrase,c.stamps)
   return sheet(heading,c.stamps.slice(0,4))+sheet(phrase,c.stamps.slice(4))
 }
@@ -89,8 +96,8 @@ function render() {
     (mobile.matches && (n || page==='index')?'<button data-page="profile">Identificação</button>':'')+
     '</nav><div class="spread">'+(n?collection(n):front)+'</div>'+
     (n?'<nav><button data-page="'+(n>1?n-1:'index')+'">← Anterior</button><small>'+number(n)+
-    ' / 10</small><button data-page="'+(n<10?n+1:'index')+'">'+
-    (n<10?'Próxima →':'Índice →')+'</button></nav>':'')
+    ' / '+collections.length+'</small><button data-page="'+(n<collections.length?n+1:'index')+'">'+
+    (n<collections.length?'Próxima →':'Índice →')+'</button></nav>':'')
 }
 main.onclick = e => {
   const button = e.target.closest('button')
@@ -100,7 +107,13 @@ main.onclick = e => {
     choose(Number(data.color))
     save('capa',color[0])
   } else if (data.id) detail(data.id)
+  else if (data.group !== undefined) {
+    group=Number(data.group)
+    render()
+    main.querySelector('[data-group="'+group+'"]').focus()
+  }
   else if (data.page) {
+    group=0
     page = data.page
     if (Number(page)) save('colecao',page)
     render()
@@ -122,6 +135,10 @@ main.addEventListener('touchend', e => {
   const dy = e.changedTouches[0].clientY - touch.clientY
   touch = null
   if (Math.abs(dx)>65 && Math.abs(dx)>2*Math.abs(dy)) {
+    if (collections[Number(page)-1].groups && (dx<0 ? group===0 : group===1)) {
+      main.querySelector('[data-group="'+(1-group)+'"]').click()
+      return
+    }
     main.querySelector('nav:last-child button:'+(dx<0?'last':'first')+'-child').click()
   }
 })

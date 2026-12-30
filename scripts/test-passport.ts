@@ -1,3 +1,4 @@
+import { newEvent } from '../src/lib/shelfEvents';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -26,8 +27,8 @@ const calculate = (books: Book[], readings: Reading[] = [], quotes: Quote[] = []
   evaluatePassport({ books, readings, quotes, profile }).stamps;
 const ids = (stamps: ReturnType<typeof calculate>) => stamps.map((s) => s.id);
 
-test('10 coleções, 80 artes e regras alcançáveis', () => {
-  assert.equal(catalog.length, 10);
+test('12 coleções, 96 artes e regras alcançáveis', () => {
+  assert.equal(catalog.length, 12);
   const genres = [
     'romance',
     'fantasia',
@@ -45,8 +46,9 @@ test('10 coleções, 80 artes e regras alcançáveis', () => {
     'teatro',
     'humor'
   ];
-  const books = Array.from({ length: 500 }, (_, i) =>
+  const books = Array.from({ length: 600 }, (_, i) =>
     book(i, {
+      owned: true,
       pages: i === 1 ? 50 : 1000,
       author: 'Autor ' + Math.floor(i / 5),
       genres: [genres[i % 15]],
@@ -67,11 +69,14 @@ test('10 coleções, 80 artes e regras alcançáveis', () => {
   );
   readings.push(read(0, { rating: 4, finished_at: '2026-06-12' }), read(0, { finished_at: '2026-12-25' }));
   const quotes = Array.from({ length: 30 }, () => ({ book_id: '0' }) as Quote);
-  const all = calculate(books, readings, quotes);
+  const shelf_events = books
+    .slice(0, 150)
+    .map((b, i) => newEvent(b, i < 50 ? 'purchased' : i < 100 ? 'sold' : 'donated', '2024-01-01T12:00:00Z'));
+  const all = evaluatePassport({ books, readings, quotes, profile, shelf_events }).stamps;
   assert.equal(
     all.length,
-    80,
-    'Ausentes ' + Array.from({ length: 80 }, (_, i) => i + 1).filter((id) => !ids(all).includes(id))
+    96,
+    'Ausentes ' + Array.from({ length: 96 }, (_, i) => i + 1).filter((id) => !ids(all).includes(id))
   );
   for (const c of catalog) {
     assert.equal(c.stamps.length, 8);
@@ -138,4 +143,55 @@ test('persistência local, restauração e remoção de livro', async () => {
   const restored = await backend.loadLibrary('eu');
   assert.deepEqual(restored?.stamps, [{ id: 1, date: '2024' }, { id: 25 }]);
   assert.equal(restored?.profile?.passport_cover, 'Vinho');
+});
+
+test('Minha estante conta posse atual, compras explícitas e saídas sem duplicar o cadastro', () => {
+  const books = Array.from({ length: 12 }, (_, i) => book(i, { owned: true, status: 'nao_lido' }));
+  books[0].status = 'desejo';
+  books[1].exit_reason = 'vendido';
+  books[2].exit_reason = 'doado';
+  const date = '2024-01-01T12:00:00Z';
+  const sold = newEvent(books[1], 'sold', date);
+  const shelf_events = [sold, sold, newEvent(books[3], 'gift', date), newEvent(books[4], 'added', date)];
+  const initial = evaluatePassport({ books, readings: [], quotes: [], profile, shelf_events });
+  assert.equal(initial.progress.get(81), '9 de 10');
+  assert.equal(initial.progress.get(88), '1 de 10');
+  assert.equal(initial.progress.get(86), '1 de 10');
+  assert.deepEqual(
+    ids(initial.stamps).filter((n) => n > 80),
+    [87, 85]
+  );
+  shelf_events.push(newEvent(books[1], 'purchased', '2025-03-01T12:00:00Z'));
+  books[1].exit_reason = null;
+  const next = evaluatePassport({ books, readings: [], quotes: [], profile, shelf_events });
+  assert.equal(next.progress.get(84), '1 de 25');
+  assert.equal(next.progress.get(82), '10 de 500');
+  assert.equal(next.stamps.find((s) => s.id === 83)?.date, '2025');
+  assert.deepEqual(ids(newStamps(initial.stamps, next.stamps, books)), [83, 81]);
+  assert.deepEqual(newStamps([], [{ id: 88 }, { id: 97 }], books), [{ id: 88 }]);
+});
+
+test('Acervo tem quatro selos independentes aos 10, 100, 200 e 500 livros', () => {
+  const books = Array.from({ length: 500 }, (_, i) => book(i, { owned: true, status: 'nao_lido' }));
+  const data = { profile, readings: [], quotes: [] };
+  for (const [target, id] of [[10, 81], [100, 93], [200, 89], [500, 82]]) {
+    assert.equal(catalog[10].stamps.find(row => Number(row[0]) === id)?.[2], `Ter ${target} livros na estante`);
+    for (const n of [target - 1, target]) {
+      const result = evaluatePassport({ ...data, books: books.slice(0, n) });
+      assert.equal(ids(result.stamps).includes(id), n === target);
+    }
+  }
+});
+
+test('Compras, doações e vendas têm marcos independentes em 1, 10, 25 e 50', () => {
+  const books = Array.from({ length: 50 }, (_, i) => book(i, { owned: true, status: 'nao_lido' }));
+  for (const [kind, group] of [['purchased', [83, 90, 84, 94]], ['donated', [85, 86, 91, 95]], ['sold', [87, 88, 92, 96]]] as const) {
+    const events = books.map(b => newEvent(b, kind, '2024-01-01T12:00:00Z'));
+    for (const [i, target] of [1, 10, 25, 50].entries()) {
+      for (const n of [target - 1, target]) {
+        const result = evaluatePassport({ profile, readings: [], quotes: [], books, shelf_events: events.slice(0, n) });
+        assert.equal(ids(result.stamps).includes(group[i]), n === target);
+      }
+    }
+  }
 });

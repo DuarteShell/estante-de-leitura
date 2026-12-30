@@ -6,7 +6,7 @@
 [Abrir protótipo do passaporte](piloto/album.html) · [Cartela piloto](piloto/index.html) · [Ver prévia das quatro capas e dos selos](piloto/previa.png)
 
 
-A primeira edição terá **80 selos ilustrados, divididos em 10 coleções de 8**. O passaporte acompanha a pessoa ao longo dos anos e reconhece também as leituras anteriores à estreia do recurso.
+O passaporte tem **96 selos ilustrados, divididos em 12 coleções de 8**. O passaporte acompanha a pessoa ao longo dos anos e reconhece também as leituras anteriores à estreia do recurso.
 
 A primeira entrega foi uma **cartela de seis ilustrações**. Ela serve para validar o estilo antes de desenhar o álbum inteiro.
 
@@ -40,7 +40,7 @@ Na primeira página, apresentar o nome, @usuário, ano de entrada na estante, to
 
 ### Índice e páginas internas
 
-O índice mostra as dez coleções com seus nomes e totais. Cada página tem uma frase de abertura, oito espaços para selos e navegação para a coleção anterior ou seguinte.
+O índice mostra as doze coleções com seus nomes e totais. Cada página tem uma frase de abertura, oito espaços para selos e navegação para a coleção anterior ou seguinte.
 
 | Computador | Celular |
 |---|---|
@@ -87,7 +87,7 @@ Usar as referências de selos postais ilustrados enviadas no planejamento. Prese
 - **Traço.** Contornos em marrom-café, arredondados e levemente irregulares. Olhinhos pequenos, bochechas rosadas e expressões variadas.
 - **Pintura.** Usar cores pastel sólidas e acabamento fosco. Evitar reflexos brilhantes, degradês e sombras que deem volume artificial aos personagens. Manter a luz uniforme, inclusive nas cenas noturnas.
 - **Papel.** Margem creme, picote ondulado, textura suave e sombra curta. Alternar quadrados, círculos, retângulos horizontais e verticais e alguns ovais.
-- **Composição.** Um personagem ou objeto principal em ação. Flores, folhas, corações e estrelas entram como detalhes. Reservar um canto para o número de 01 a 80.
+- **Composição.** Um personagem ou objeto principal em ação. Flores, folhas, corações e estrelas entram como detalhes. Reservar um canto para o número de 01 a 96.
 - **Tipografia.** Manter Fraunces nos títulos e Nunito nas legendas, controles e contadores. Renderizar nomes, números e datas como texto da interface.
 - **Coerência.** Conservar espessura do traço, proporção das bordas e escala dos rostos entre coleções. Variar poses, enquadramentos e objetos.
 - **Evitar.** Emojis como arte final, cadeados repetidos, efeitos 3D, brilho metálico intenso, gradientes fortes e personagens repetidos com simples troca de cor.
@@ -280,6 +280,40 @@ A tabela abaixo orienta a implementação. No álbum, os detalhes de cada segred
 | 79 | Um amor de livro | Finalizar um livro em 12 de junho | Sapinho com uma rosa |
 | 80 | Presente de Natal | Finalizar um livro em 25 de dezembro | Gatinho dentro de um presente |
 
+### 11 · Minha estante
+
+*Uma prateleira de cada vez.*
+
+| Nº | Selo | Como conquistar | Ilustração |
+|---|---|---|---|
+| 81 | Meu cantinho | Ter 10 livros na estante | Gatinho espiando por cima da prateleira |
+| 93 | Soneca entre livros | Ter 100 livros na estante | Gato laranja dormindo sobre os livros |
+| 89 | Do chão ao teto | Ter 200 livros na estante | Coruja com uma pilha de livros e uma plantinha |
+| 82 | Minha biblioteca | Ter 500 livros na estante | Casinha de telhado rosa cheia de livros |
+| 83 | Na sacola | Registrar a primeira compra de livro | Coelhinho carregando uma sacola de livros |
+| 90 | Mais uma sacolinha | Registrar 10 livros comprados | Ratinho no caixa da livraria |
+| 84 | Freguês da livraria | Registrar 25 livros comprados | Carrinho de compras cheio de livros |
+| 94 | Braços cheios | Registrar 50 livros comprados | Panda carregando livros e uma sacola |
+
+### 12 · Novos lares
+
+*Uma história muda de mãos.*
+
+| Nº | Selo | Como conquistar | Ilustração |
+|---|---|---|---|
+| 85 | De mãos em mãos | Registrar a primeira doação de livro | Ursinho oferecendo um livro com laço |
+| 86 | Histórias que circulam | Registrar 10 livros doados | Caixa de doações com livros e corações |
+| 91 | Clube da partilha | Registrar 25 livros doados | Dois coelhos compartilhando um livro |
+| 95 | Biblioteca da praça | Registrar 50 livros doados | Passarinho sobre uma biblioteca comunitária |
+| 87 | Primeira moedinha | Registrar a primeira venda de livro | Cofrinho de porquinho sobre dois livros |
+| 88 | Meu pequeno sebo | Registrar 10 livros vendidos | Raposa atendendo em uma banca de livros |
+| 92 | Balcão de histórias | Registrar 25 livros vendidos | Ursinho no caixa de um sebo |
+| 96 | Sebo da esquina | Registrar 50 livros vendidos | Lontra com uma moeda e um livro |
+
+As duas novas coleções agrupam os selos por tema e por marco, preservando seus identificadores. No celular, cada tema ocupa uma página com quatro selos.
+
+O tamanho da estante considera os livros em posse, inclusive os não lidos. Cada compra, doação ou venda registrada no histórico conta uma vez. Uma recompra é uma nova movimentação. Presentes e entradas sem origem não contam como compras. Para livros antigos vendidos ou doados sem movimentação correspondente, vale a saída registrada no cadastro. Os selos conquistados são permanentes.
+
 ## 5. Regras propostas para o histórico
 
 | Caso | Comportamento esperado |
@@ -312,7 +346,7 @@ A tabela abaixo orienta a implementação. No álbum, os detalhes de cada segred
 |---|---|---|
 | 1. Direção artística | Cartela piloto de seis selos em dois formatos de arquivo | Traço, paleta, picote e legibilidade validados em miniatura e em tamanho ampliado. |
 | 2. Protótipo | Quatro cores de capa, identificação, índice, coleção e detalhe | Navegação testada no celular e no computador, incluindo álbum vazio e completo. |
-| 3. Catálogo final | Ampliação dos gêneros, revisão dos 80 requisitos, frases e produção das artes restantes | Cada selo tem uma cena própria, uma regra verificável e uma descrição acessível. |
+| 3. Catálogo final | Ampliação dos gêneros, revisão dos 96 requisitos, frases e produção das artes restantes | Cada selo tem uma cena própria, uma regra verificável e uma descrição acessível. |
 | 4. Implementação | Cálculo, persistência, integração com o histórico e destaques automáticos | Importar, editar e recarregar preserva o álbum sem duplicações. |
 | 5. Acabamento | Carimbos, comemorações, perfil público e revisão de acessibilidade | Privacidade, movimento reduzido, desempenho e navegação verificados. |
 
@@ -413,11 +447,11 @@ Recomendo testar WebP para os selos e SVG para o gatinho da capa. Os tamanhos s�
 
 O [álbum de demonstração](piloto/album.html) permite escolher entre verde-musgo, vinho, azul-petróleo e marrom. A cor acompanha a encadernação das páginas internas. O verde-musgo é a opção inicial. A escolha e a última coleção visitada ficam salvas no navegador. Na integração com a estante, salvar a cor no perfil de cada pessoa.
 
-Use o seletor **Demonstração** para alternar entre o álbum vazio, os seis selos piloto e o álbum completo. Os dados de identificação e as datas são ilustrativos. O modo inicial “Álbum completo” mostra os 80 selos em WebP, cada um com requisito, frase e descrição acessível. [Ver galeria das dez coleções](piloto/galeria.png).
+Use o seletor **Demonstração** para alternar entre o álbum vazio, os seis selos piloto e o álbum completo. Os dados de identificação e as datas são ilustrativos. O modo inicial “Álbum completo” mostra os 96 selos em WebP, cada um com requisito, frase e descrição acessível. [Ver galeria das doze coleções](piloto/galeria.png).
 
 ## 9. Integração com a estante
 
-O passaporte fica em **Início → Abrir passaporte** e **Estatísticas → Passaporte Literário**. No cabeçalho, “Coleção 01 · 3 de 8 selos” indica o número da coleção e o progresso dentro dela. O rodapé indica a posição entre as dez coleções.
+O passaporte fica em **Início → Abrir passaporte** e **Estatísticas → Passaporte Literário**. No cabeçalho, “Coleção 01 · 3 de 8 selos” indica o número da coleção e o progresso dentro dela. O rodapé indica a posição entre as doze coleções.
 
 A conta proprietária calcula os selos ao carregar o histórico e após salvar alterações. Uma conquista permanece mesmo que o livro seja removido. O backup JSON inclui a capa e a ordem dos selos. Visitantes de uma estante pública recebem os números dos três últimos selos. Datas, livros de origem e progresso ficam no álbum pessoal.
 

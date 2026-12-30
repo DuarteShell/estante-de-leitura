@@ -25,11 +25,13 @@ function Album() {
     books,
     readings,
     quotes,
+    shelf_events,
     stamps = [],
     saveProfile,
     passportUnavailable
   } = useLibrary();
   const [page, setPage] = useState<Page>('cover');
+  const [group, setGroup] = useState(0);
   const [mobile, setMobile] = useState(() => matchMedia(query).matches);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<number>();
@@ -47,8 +49,8 @@ function Album() {
   const cover = validCover(profile?.passport_cover) ? profile.passport_cover : 'Verde-musgo';
   const earned = new Map(stamps.map((s) => [s.id, s]));
   const { progress } = useMemo(
-    () => evaluatePassport({ books, readings, quotes, profile }),
-    [books, readings, quotes, profile]
+    () => evaluatePassport({ books, readings, quotes, shelf_events, profile }),
+    [books, readings, quotes, shelf_events, profile]
   );
 
   useEffect(() => {
@@ -66,6 +68,7 @@ function Album() {
   }, [selected]);
 
   function go(next: Page) {
+    setGroup(0);
     setPage(next);
     if (typeof next === 'number') {
       setLast(next);
@@ -87,7 +90,7 @@ function Album() {
       setSaving(false);
     }
   }
-  const secret = (id: number) => id >= 73 && !earned.has(id);
+  const secret = (id: number) => id >= 73 && id <= 80 && !earned.has(id);
   const count = (items: string[][]) => items.filter(([id]) => earned.has(Number(id))).length;
   function art(id: number) {
     return (
@@ -221,6 +224,21 @@ function Album() {
         </article>
       );
     }
+    if (mobile && c.groups) {
+      return sheet(
+        <>
+          {title}
+          <div className="themes" role="group" aria-label="Tema">
+            {c.groups.map((label, i) => (
+              <button key={label} aria-pressed={i === group} onClick={() => setGroup(i)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </>,
+        c.stamps.slice(group * 4, group * 4 + 4)
+      );
+    }
     return mobile ? (
       sheet(
         <>
@@ -260,8 +278,10 @@ function Album() {
           touch.current = undefined;
           if (!mobile || !from || typeof page !== 'number') return;
           const dx = e.changedTouches[0].clientX - from.clientX;
-          if (Math.abs(dx) > 65 && Math.abs(dx) > 2 * Math.abs(e.changedTouches[0].clientY - from.clientY))
-            dx < 0 ? next() : back();
+          if (Math.abs(dx) > 65 && Math.abs(dx) > 2 * Math.abs(e.changedTouches[0].clientY - from.clientY)) {
+            if (catalog[page - 1].groups && (dx < 0 ? group === 0 : group === 1)) setGroup(1 - group);
+            else dx < 0 ? next() : back();
+          }
         }}
       >
         {passportUnavailable ? (

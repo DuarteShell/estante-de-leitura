@@ -1,7 +1,10 @@
+import { booksWithCurrentExits, eventMonth, isOwned } from './shelfEvents';
+import catalog from './passportCatalog.json';
 import { genreKey } from './genres';
 import { goalsByYear } from './goals';
 import type { Book, LibraryData, Reading, Stamp } from './types';
 import { norm, seriesKey } from './util';
+const stampCount = catalog.reduce((n, c) => n + c.stamps.length, 0);
 
 export const coverColors = {
   'Verde-musgo': '#4f6b47',
@@ -19,7 +22,7 @@ export function newStamps(saved: Stamp[], candidates: Stamp[], books: Book[]) {
   const ids = new Set(books.map((b) => b.id));
   const result: Stamp[] = [];
   for (const s of candidates) {
-    if (!s || !Number.isInteger(s.id) || s.id < 1 || s.id > 80 || seen.has(s.id)) continue;
+    if (!s || !Number.isInteger(s.id) || s.id < 1 || s.id > stampCount || seen.has(s.id)) continue;
     seen.add(s.id);
     const stamp: Stamp = { id: s.id };
     if (s.date && typeof s.date === 'string' && /^\d{4}(-\d\d-\d\d)?$/.test(s.date)) stamp.date = s.date;
@@ -41,7 +44,9 @@ const themes = [
 ];
 
 type Event = { book: Book; date?: string; reading?: Reading };
-export function evaluatePassport(data: Pick<LibraryData, 'profile' | 'books' | 'readings' | 'quotes'>) {
+export function evaluatePassport(
+  data: Pick<LibraryData, 'profile' | 'books' | 'readings' | 'quotes'> & Partial<Pick<LibraryData, 'shelf_events'>>
+) {
   const { books, readings, quotes, profile } = data;
   const results = new Map<number, Stamp>();
   const progress = new Map<number, string>();
@@ -55,6 +60,48 @@ export function evaluatePassport(data: Pick<LibraryData, 'profile' | 'books' | '
   }
 
   const byId = new Map(books.map((b) => [b.id, b]));
+  const movements = data.shelf_events ?? [];
+  const shelf = booksWithCurrentExits(books, movements);
+  const owned = shelf.filter(isOwned).length;
+  // IDs permanentes, na ordem dos marcos exibidos na coleção.
+  check(81, owned, 10);
+  check(93, owned, 100);
+  check(89, owned, 200);
+  check(82, owned, 500);
+
+  // Uma recompra pode gerar outra venda. Contamos eventos distintos, não títulos.
+  const currentMonth = eventMonth(new Date().toISOString());
+  const seen = new Set<string>();
+  for (const [kind, stampIds] of [
+    ['purchased', [83, 90, 84, 94]],
+    ['donated', [85, 86, 91, 95]],
+    ['sold', [87, 88, 92, 96]]
+  ] as const) {
+    const matching: Event[] = [];
+    const linked = new Set<string>();
+    for (const movement of movements) {
+      const book = byId.get(movement.book_id);
+      if (!book || movement.event_type !== kind || seen.has(movement.id)) continue;
+      seen.add(movement.id);
+      linked.add(book.id);
+      const month = eventMonth(movement.occurred_at);
+      if (month > currentMonth) continue;
+      // O histórico só garante mês e ano. Evitar carimbar um dia fictício.
+      matching.push({ book, date: month || undefined });
+    }
+    if (kind !== 'purchased') {
+      const reason = kind === 'sold' ? 'vendido' : 'doado';
+      for (const book of shelf) {
+        if (book.exit_reason === reason && !linked.has(book.id)) matching.push({ book });
+      }
+    }
+    matching.sort((a, b) => (a.date || 'z').localeCompare(b.date || 'z'));
+    for (const [offset, threshold] of [1, 10, 25, 50].entries()) {
+      const event = matching[threshold - 1];
+      check(stampIds[offset], matching.length, threshold, event && { ...event, date: event.date?.slice(0, 4) });
+    }
+  }
+
   const recorded = new Set(readings.map((r) => r.book_id));
   const events: Event[] = [];
   const volumes = new Map<string, number>();

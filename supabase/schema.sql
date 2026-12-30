@@ -408,7 +408,7 @@ alter table public.profiles add column if not exists passport_cover text not nul
 
 create table if not exists public.passport_stamps (
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
-  id smallint not null check (id between 1 and 80),
+  id smallint not null,
   position bigint generated always as identity,
   recorded_at timestamptz not null default now(),
   date text check (date ~ '^[0-9]{4}(-[0-9]{2}-[0-9]{2})?$'),
@@ -416,6 +416,9 @@ create table if not exists public.passport_stamps (
   primary key (user_id, id),
   foreign key (book_id,user_id) references public.books(id,user_id) on delete set null (book_id)
 );
+-- Amplia também a restrição das instalações com as dez primeiras coleções.
+alter table public.passport_stamps drop constraint if exists passport_stamps_id_check;
+alter table public.passport_stamps add constraint passport_stamps_id_check check (id between 1 and 96);
 alter table public.passport_stamps enable row level security;
 revoke all on public.passport_stamps from anon, authenticated;
 grant select, insert (user_id,id,date,book_id) on public.passport_stamps to authenticated;
@@ -436,7 +439,7 @@ language sql stable security definer set search_path = '' as $$
       else jsonb_build_object('id',id) end as item
     from public.passport_stamps
     where user_id = owner_id and (owner_id = auth.uid() or public.is_public_owner(owner_id))
-    order by position desc limit case when owner_id = auth.uid() then 80 else 3 end
+    order by position desc limit case when owner_id = auth.uid() then null else 3 end
   ) recent;
 $$;
 revoke all on function public.read_passport(uuid) from public;

@@ -407,7 +407,8 @@
 }
 .passport .leaf:has(.entry) {
   display: grid;
-  grid-template-rows: auto auto repeat(10, 1fr);
+  grid-template-rows: auto auto;
+  grid-auto-rows: 1fr;
 }
 .passport .entry {
   padding: 0;
@@ -588,4 +589,25 @@
 }
 .passport .entry em {
   white-space: nowrap;
+}
+
+.passport .themes {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 8px auto 0;
+}
+.passport .themes button {
+  border-radius: 24px;
+  padding: 7px 16px;
+  font-size: 14px;
+  background: #efe7d6;
+}
+.passport .themes button[aria-pressed='true'] {
+  color: white;
+  background: var(--binding);
+}
+.passport .collection:has(.themes) .slots {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 14px 8px;
 }

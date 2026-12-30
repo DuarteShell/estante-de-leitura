@@ -618,5 +618,137 @@
         "Um final de história embrulhado para presente."
       ]
     ]
+  },
+  {
+    "title": "Minha estante",
+    "phrase": "Uma prateleira de cada vez.",
+    "stamps": [
+      [
+        "81",
+        "Meu cantinho",
+        "Ter 10 livros na estante",
+        "Gatinho espiando por cima da prateleira",
+        "Dez livros e um gatinho disputando o melhor lugar."
+      ],
+      [
+        "93",
+        "Soneca entre livros",
+        "Ter 100 livros na estante",
+        "Gato laranja dormindo sobre os livros",
+        "O gato encontrou o melhor lugar para a soneca."
+      ],
+      [
+        "89",
+        "Do chão ao teto",
+        "Ter 200 livros na estante",
+        "Coruja com uma pilha de livros e uma plantinha",
+        "A coruja já enxerga a sala inteira lá de cima."
+      ],
+      [
+        "82",
+        "Minha biblioteca",
+        "Ter 500 livros na estante",
+        "Casinha de telhado rosa cheia de livros",
+        "Quinhentos livros! A casinha virou biblioteca."
+      ],
+      [
+        "83",
+        "Na sacola",
+        "Registrar a primeira compra de livro",
+        "Coelhinho carregando uma sacola de livros",
+        "O caminho de volta da livraria ficou mais alegre."
+      ],
+      [
+        "90",
+        "Mais uma sacolinha",
+        "Registrar 10 livros comprados",
+        "Ratinho no caixa da livraria",
+        "Já dá para reconhecer o barulhinho da porta da livraria."
+      ],
+      [
+        "84",
+        "Freguês da livraria",
+        "Registrar 25 livros comprados",
+        "Carrinho de compras cheio de livros",
+        "O carrinho já conhece o caminho até a sua estante."
+      ],
+      [
+        "94",
+        "Braços cheios",
+        "Registrar 50 livros comprados",
+        "Panda carregando livros e uma sacola",
+        "O panda vai precisar de ajuda para levar tudo pra casa."
+      ]
+    ],
+    "groups": [
+      "Acervo",
+      "Compras"
+    ]
+  },
+  {
+    "title": "Novos lares",
+    "phrase": "Uma história muda de mãos.",
+    "groups": [
+      "Doações",
+      "Vendas"
+    ],
+    "stamps": [
+      [
+        "85",
+        "De mãos em mãos",
+        "Registrar a primeira doação de livro",
+        "Ursinho oferecendo um livro com laço",
+        "Uma história sua vai fazer companhia a outra pessoa."
+      ],
+      [
+        "86",
+        "Histórias que circulam",
+        "Registrar 10 livros doados",
+        "Caixa de doações com livros e corações",
+        "Dez livros ganharam uma nova casa."
+      ],
+      [
+        "91",
+        "Clube da partilha",
+        "Registrar 25 livros doados",
+        "Dois coelhos compartilhando um livro",
+        "Vinte e cinco histórias suas já foram fazer companhia a outros leitores."
+      ],
+      [
+        "95",
+        "Biblioteca da praça",
+        "Registrar 50 livros doados",
+        "Passarinho sobre uma biblioteca comunitária",
+        "Uma pequena biblioteca inteira ganhou asas."
+      ],
+      [
+        "87",
+        "Primeira moedinha",
+        "Registrar a primeira venda de livro",
+        "Cofrinho de porquinho sobre dois livros",
+        "Um livro seguiu viagem e o cofrinho fez plim."
+      ],
+      [
+        "88",
+        "Meu pequeno sebo",
+        "Registrar 10 livros vendidos",
+        "Raposa atendendo em uma banca de livros",
+        "A raposinha já ajudou dez livros a encontrar novos leitores."
+      ],
+      [
+        "92",
+        "Balcão de histórias",
+        "Registrar 25 livros vendidos",
+        "Ursinho no caixa de um sebo",
+        "Vinte e cinco livros passaram pelo balcão e seguiram viagem."
+      ],
+      [
+        "96",
+        "Sebo da esquina",
+        "Registrar 50 livros vendidos",
+        "Lontra com uma moeda e um livro",
+        "Cinquenta livros encontraram novos leitores no seu sebo."
+      ]
+    ]
   }
 ]
