@@ -7,7 +7,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test:shelf": "node --import tsx scripts/test-shelf.ts",
-    "test:import": "tsx scripts/test-import.ts"
+    "test:import": "tsx scripts/test-import.ts",
+    "test:passport": "node --import tsx scripts/test-passport.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -1,3 +1,4 @@
+import { PassportHighlights } from '../components/PassportHighlights';
 import { isOwned } from '../lib/shelfEvents';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
@@ -46,6 +47,7 @@ export default function Profile() {
         <span className="small muted">
           {displayName} tem <b>{books.filter(isOwned).length}</b> livros na estante e já leu <b>{books.filter((b) => b.status === 'lido').length}</b>.
         </span>
+        <PassportHighlights />
         <Link className="btn" to={base + '/estatisticas'}>
           <Icon name="chart" size={18} /> Ver estatísticas
         </Link>

@@ -1,3 +1,4 @@
+import { PassportHighlights } from '../components/PassportHighlights';
 import { goalProgress, goalsByYear } from '../lib/goals';
 import { SeriesRating } from '../components/SeriesRating';
 import { canReadNext, isArchived, possession } from '../lib/shelfEvents';
@@ -343,6 +344,7 @@ export default function Home() {
         <HangingPlant style={{ position: 'absolute', right: -6, top: -28 }} />
       </header>
 
+      <PassportHighlights />
       {books.length === 0 ? (
         <Empty
           action={

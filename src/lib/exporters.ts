@@ -11,6 +11,7 @@ export interface Backup {
   books: Book[];
   readings: Reading[];
   quotes: Quote[];
+  stamps?: LibraryData['stamps'];
   shelf_events?: ShelfEvent[];
 }
 
@@ -20,6 +21,7 @@ export function exportJson(d: LibraryData) {
     version: 1,
     exported_at: new Date().toISOString(),
     profile: d.profile,
+    stamps: d.stamps,
     books: d.books.map(({ user_id: _u, ...b }) => b),
     readings: d.readings.map(({ user_id: _u, ...r }) => r),
     quotes: d.quotes.map(({ user_id: _u, ...q }) => q),

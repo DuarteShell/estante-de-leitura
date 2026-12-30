@@ -12,7 +12,7 @@ import { ReadingFields, draftFrom, draftToReading, type ReadingDraft } from './R
 import { ChipGroup, Cover, FORMAT_OPTIONS, STATUS_OPTIONS } from './ui';
 import { DurationInput } from './ProgressTracker';
 
-const COMMON_GENRES = ['Romance', 'Fantasia', 'Ficção científica', 'Clássicos', 'Terror', 'Suspense', 'Mistério', 'Não ficção', 'Quadrinhos / mangá', 'Jovem adulto', 'Poesia', 'Biografia'];
+import { addGenres, genreGroups, genreKey, suggestGenres } from '../lib/genres';
 
 export interface BookFormResult {
   origin: EntryOrigin;
@@ -78,12 +78,13 @@ export function BookForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const genreSuggestions = useMemo(() => {
+  const frequentGenres = useMemo(() => {
     const used = new Map<string, number>();
     books.forEach((b) => b.genres.forEach((g) => used.set(g, (used.get(g) ?? 0) + 1)));
-    const mine = [...used.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
-    return [...new Set([...mine, ...COMMON_GENRES])].filter((g) => !genres.includes(g)).slice(0, 12);
-  }, [books, genres]);
+    return [...used.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
+  }, [books]);
+  const genreSuggestions = suggestGenres(frequentGenres, genres, genreText);
+  const selectedKeys = new Set(genres.map(genreKey));
 
   /** sagas já usadas na estante, com o total conhecido */
   const knownSeries = useMemo(() => {
@@ -103,8 +104,7 @@ export function BookForm({
   };
 
   const addGenre = (g: string) => {
-    const v = g.trim();
-    if (v && !genres.includes(v)) setGenres([...genres, v]);
+    setGenres(current => addGenres(current, [g]));
     setGenreText('');
   };
 
@@ -119,7 +119,7 @@ export function BookForm({
       pages: pages ? Number(pages) : null,
       isbn: isbn.trim() || null,
       cover_url: cover.trim() || null,
-      genres: pendingGenre && !genres.includes(pendingGenre) ? [...genres, pendingGenre] : genres,
+      genres: addGenres(genres, [pendingGenre]),
       ...(mode === 'create' ? { owned: status !== 'desejo' && owned } : {})
     };
     // só manda os campos de saga se forem usados (ou se o livro já tinha saga e foi limpo)
@@ -242,8 +242,7 @@ export function BookForm({
               if (v.includes(',')) {
                 const parts = v.split(',');
                 const rest = parts.pop() ?? '';
-                const add = parts.map((x) => x.trim()).filter((x) => x && !genres.includes(x));
-                if (add.length) setGenres([...genres, ...new Set(add)]);
+                setGenres(current => addGenres(current, parts));
                 setGenreText(rest.trimStart());
               } else setGenreText(v);
             }}
@@ -265,6 +264,26 @@ export function BookForm({
             </button>
           ))}
         </div>
+        <details>
+          <summary style={{ cursor: 'pointer', color: 'var(--moss)' }}>Ver todos os gêneros</summary>
+          {Object.entries(genreGroups).map(([group, options]) => (
+            <div key={group} className="stack" style={{ marginTop: 16 }}>
+              <b className="small">{group}</b>
+              <div className="chips">
+                {options.map(label => {
+                  const key = genreKey(label);
+                  const selected = selectedKeys.has(key);
+                  return (
+                    <button type="button" key={label} aria-pressed={selected} className={selected ? 'chip on' : 'chip'}
+                      onClick={() => selected ? setGenres(genres.filter(g => genreKey(g) !== key)) : addGenre(label)}>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </details>
       </div>
 
       <div className="field">

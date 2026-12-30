@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passaporte Literário · Estante de Leitura</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,600;1,500&family=Nunito:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="capa.css">
+<script src="capa.js"></script>
+<style>
+*{box-sizing:border-box}
+body{background:#f4efe1;color:#2f3e2c;font:16px Nunito,sans-serif;margin:0}
+main{max-width:1010px;margin:auto;padding:36px 18px 60px}
+header{text-align:center}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3,.title{font:600 30px Fraunces,Georgia,serif}
+h1{font-size:clamp(34px,6vw,56px);margin:8px 0 24px;letter-spacing:-.04em}
+i{font-weight:500}
+small,b{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.15em}
+small{color:#795739}
+section{background:#fbf8ef;border:1px solid #dfd4bd;border-radius:24px;padding:28px 4%;box-shadow:0 7px 18px #54321209;margin-top:24px}
+.bar,.switch{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.bar{padding-bottom:18px;border-bottom:1px solid #e5dcc8}
+.switch{gap:2px;border-radius:24px;background:#efe7d6;padding:4px}
+button{font:700 15px Nunito,sans-serif;color:inherit;cursor:pointer;border:0;background:transparent;padding:0}
+.switch button,.close{padding:8px 16px;border-radius:24px}
+[aria-pressed=true],.close{background:#4f6b47;color:white}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px 15px;margin:28px 0}
+.art{display:block;position:relative;width:100%;height:clamp(112px,20vw,202px);margin-bottom:12px}
+.art img{width:100%;height:100%;object-fit:contain;transform:rotate(var(--tilt));filter:drop-shadow(1px 3px 1px #65331522)}
+button:hover img{transform:rotate(0) scale(1.035)}
+h3{font-size:19px}
+.num{color:#895835;font:800 12px Nunito,sans-serif;letter-spacing:.1em;display:block;margin-bottom:4px}
+p{color:#5b6b55;line-height:1.5}
+.note{font-size:14px;text-align:center}
+.covers{grid-template-columns:repeat(4,1fr);text-align:center;margin-bottom:8px}
+dialog{border:1px solid #dfd4bd;background:#fbf8ef;color:inherit;border-radius:22px;width:min(90%,540px);text-align:center;padding:22px}
+dialog::backdrop{background:#30261699}
+dialog img{width:100%;height:min(43vh,380px);object-fit:contain}
+dialog .cover{width:min(34vh,85%);margin:0 auto 22px}
+dialog p{margin:12px 0}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}h3{font-size:16px}h2{font-size:24px}main{padding:24px 10px}section{padding:20px 12px}.bar{justify-content:center}.art{height:34vw}}
+
+#preview{position:relative}
+#preview[data-state="1"]::after{content:"✦  ESTANTE  ✦  14 MAR 2026";position:absolute;bottom:2%;right:3%;width:7em;aspect-ratio:1;display:grid;place-content:center;border:4px double;border-radius:50%;transform:rotate(-16deg);color:#733934;opacity:.88;background:#fbf8efb0;font:800 14px/1.6 Nunito,sans-serif}
+#preview[data-state="2"] img{filter:brightness(0) saturate(0);opacity:.14}
+#states{justify-content:center;width:fit-content;margin:12px auto}
+#states[hidden]{display:none}
+#states button{font-size:13px;padding:8px 10px}
+</style>
+<main>
+<header><small>Estante de Leitura &nbsp; ✦ &nbsp; Edição piloto</small><h1>Passaporte <i>Literário</i></h1><a href="album.html" style="color:#4f6b47;font-weight:800">Abrir o protótipo do passaporte →</a></header>
+<section>
+<div class="bar"><h2>Primeiros selos</h2>
+<div class="switch"><button aria-pressed="true">WebP</button><button aria-pressed="false">SVG</button></div></div>
+<div class="grid" id="stamps"></div>
+<p class="note">Toque em um selo para ampliar. <span id="weight"></span></p>
+</section>
+<section>
+<div class="bar"><h2>Capas do passaporte</h2><small>Quatro cores</small></div>
+<div class="grid covers"></div>
+</section>
+</main>
+<dialog aria-labelledby="detail"><div id="preview"></div><div id="states" class="switch"><button>Original</button><button>Com data</button><button>A descobrir</button></div><h2 id="detail"></h2><p id="description"></p><form method="dialog"><button class="close">Fechar</button></form></dialog>
+<script>
+const stamps=[
+ ['01','Era uma vez','Finalize sua primeira leitura.',35440,73123],
+ ['02','Só mais um capítulo','Finalize 5 leituras.',41514,95952],
+ ['38','Café com resenha','Escreva 5 resenhas.',40156,84421],
+ ['59','De ouvidos atentos','Finalize um audiobook.',40630,61824],
+ ['27','Palavras favoritas','Salve 15 citações.',43910,95002],
+ ['20','De luz acesa','Leia um livro de terror.',31664,72554]
+]
+const dialog=document.querySelector('dialog')
+const states=document.querySelector('#states')
+function setState(i){
+ document.querySelector('#preview').dataset.state=i
+ states.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+}
+states.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>setState(i))
+function openDetail(art,name,description){
+ states.hidden=art.startsWith('<span')
+ setState(0)
+ document.querySelector('#preview').innerHTML=art
+ document.querySelector('#detail').textContent=name
+ document.querySelector('#description').textContent=description
+ dialog.showModal()
+}
+function render(mode){
+ const grid=document.querySelector('#stamps')
+ grid.replaceChildren()
+ const format=mode?'svg':'webp'
+ for(const [i,item] of stamps.entries()){
+  const [id,name,rule]=item
+  const button=document.createElement('button')
+  const img='<img src="'+(mode?'':'../../public/passaporte/')+id+'.'+format+'" alt="">'
+  button.innerHTML='<span class="art" style="--tilt:'+[-4,2,-2,3,-3,3][i]+'deg">'+img+'</span><span class="num">Nº '+id+'</span><h3>'+name+'</h3>'
+  button.onclick=()=>openDetail(img,name,rule+' · '+(item[3+mode]/1000).toFixed(1)+' kB')
+  grid.append(button)
+ }
+ document.querySelector('#weight').textContent='Cartela de '+Math.round(stamps.reduce((n,s)=>n+s[3+mode],0)/1000)+' kB '+(mode?'em SVG vetorizado.':'em WebP transparente.')
+}
+const switches=document.querySelectorAll('.switch button')
+switches.forEach((button,i)=>button.onclick=()=>{
+ switches.forEach(b=>b.setAttribute('aria-pressed',b===button))
+ render(i)
+})
+render(0)
+for(const [name,color] of colors){
+ const cover=coverArt(color)
+ const button=document.createElement('button')
+ button.innerHTML=cover+name
+ button.onclick=()=>openDetail(cover,name,color)
+ document.querySelector('.covers').append(button)
+}
+</script>
+</html>

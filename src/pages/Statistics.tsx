@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useSearchParams } from 'react-router-dom';
 import { PottedPlant } from '../components/Decor';
 import { ReaderProfile } from '../components/ReaderProfile';
@@ -5,7 +6,7 @@ import { ShelfEvolution } from '../components/ShelfEvolution';
 import { useLibrary } from '../store/library';
 
 export default function Statistics() {
-  const { profile } = useLibrary();
+  const { profile, canEdit, base } = useLibrary();
   const [params, setParams] = useSearchParams();
   const shelf = params.get('aba') === 'estante';
 
@@ -16,6 +17,7 @@ export default function Statistics() {
           <h1>Estatísticas</h1>
           <p className="sub">{shelf ? 'Como a coleção muda com o tempo' : 'Hábitos de leitura em números'}</p>
         </div>
+        {canEdit && <Link className="btn" to={base + "/passaporte"}>Passaporte Literário</Link>}
         <PottedPlant />
       </header>
       <div className="seg" role="group" aria-label="Estatísticas">

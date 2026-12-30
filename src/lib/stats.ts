@@ -1,3 +1,4 @@
+import { addGenres } from './genres';
 import { isArchived, isOwned } from './shelfEvents';
 import type { Book, Reading, ReadingFormat } from './types';
 import { norm, readingYear, seriesKey, seriesRating, seriesTotal } from './util';
@@ -58,7 +59,7 @@ export function yearStats(year: number, books: Book[], readings: Reading[]): Yea
     }
     formats[r.format ?? 'nd'] += 1;
     if (b) {
-      b.genres.forEach((g) => genres.set(g, (genres.get(g) ?? 0) + 1));
+      addGenres([], b.genres).forEach((g) => genres.set(g, (genres.get(g) ?? 0) + 1));
       if (b.author) authors.set(b.author, (authors.get(b.author) ?? 0) + 1);
       if (r.format !== 'audiobook' && b.pages && (!longest || b.pages > (longest.pages ?? 0))) longest = b;
     }
@@ -194,7 +195,7 @@ export function shelfInsights(catalog: Book[], readings: Reading[], now = new Da
     const b = byId.get(r.book_id);
     if (!b) continue;
     const w = readingWeight(r);
-    b.genres.forEach((g) => genreW.set(g, (genreW.get(g) ?? 0) + w));
+    addGenres([], b.genres).forEach((g) => genreW.set(g, (genreW.get(g) ?? 0) + w));
     if (b.author) authorW.set(b.author, (authorW.get(b.author) ?? 0) + w);
     countAuthor(b);
   }
@@ -203,7 +204,7 @@ export function shelfInsights(catalog: Book[], readings: Reading[], now = new Da
     books
       .filter((b) => b.status === 'lido')
       .forEach((b) => {
-        b.genres.forEach((g) => genreW.set(g, (genreW.get(g) ?? 0) + 0.5));
+        addGenres([], b.genres).forEach((g) => genreW.set(g, (genreW.get(g) ?? 0) + 0.5));
         if (b.author) authorW.set(b.author, (authorW.get(b.author) ?? 0) + 0.5);
         countAuthor(b);
       });
@@ -278,7 +279,7 @@ export function shelfInsights(catalog: Book[], readings: Reading[], now = new Da
     }
     let gw = 0;
     let topG = '';
-    for (const g of b.genres) {
+    for (const g of addGenres([], b.genres)) {
       const w = genreW.get(g) ?? 0;
       gw += w;
       if (w > (genreW.get(topG) ?? 0)) topG = g;
@@ -292,7 +293,7 @@ export function shelfInsights(catalog: Book[], readings: Reading[], now = new Da
   };
   /** afinidade: autor conta em dobro + gêneros; abandonados valem metade */
   const affinity = (b: Book) => {
-    const w = (b.author ? (authorW.get(b.author) ?? 0) * 2 : 0) + b.genres.reduce((a, g) => a + (genreW.get(g) ?? 0), 0);
+    const w = (b.author ? (authorW.get(b.author) ?? 0) * 2 : 0) + addGenres([], b.genres).reduce((a, g) => a + (genreW.get(g) ?? 0), 0);
     return b.status === 'abandonado' ? w * ABANDONED_WEIGHT : w;
   };
   /**
@@ -485,7 +486,7 @@ export function readerProfile(period: Period, books: Book[], readings: Reading[]
     // legado sem formato (fora da estante) não entra nos formatos
     if (!legacyIds.has(r.id) || r.format) formats[r.format ?? 'nd'] += 1;
     if (r.finished_at) months.add(r.finished_at.slice(0, 7));
-    b.genres.forEach((g) => genres.set(g, (genres.get(g) ?? 0) + 1));
+    addGenres([], b.genres).forEach((g) => genres.set(g, (genres.get(g) ?? 0) + 1));
     if (b.author) {
       authors.set(b.author, (authors.get(b.author) ?? 0) + 1);
       if (firstOfAuthor.get(norm(b.author)) === r.id) newAuthors += 1;

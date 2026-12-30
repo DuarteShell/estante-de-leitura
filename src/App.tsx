@@ -17,6 +17,7 @@ import { LibraryProvider, useLibrary } from './store/library';
 // Telas pesadas (leitor de código de barras, importação) carregam sob demanda
 const AddBook = lazy(() => import('./pages/AddBook'));
 const Import = lazy(() => import('./pages/Import'));
+const Passport = lazy(() => import('./pages/Passport'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -96,6 +97,7 @@ function Routing() {
           <Route path="livro/:id" element={<BookDetail />} />
           <Route path="metas" element={<Goals />} />
           <Route path="estatisticas" element={<Statistics />} />
+          <Route path="passaporte" element={<Passport />} />
           <Route path="perfil" element={<Profile />} />
           <Route path="adicionar" element={<AddBook />} />
           <Route path="importar" element={<Import />} />

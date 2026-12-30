@@ -1,6 +1,7 @@
+import { newStamps } from './passport';
 import { booksWithCurrentExits, currentShelfEvents, changePossession, migrateShelf, newEvent, possession, shelfVersion } from './shelfEvents';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Book, LibraryData, Profile, Quote, Reading, ShelfEvent } from './types';
+import type { Book, LibraryData, Profile, Quote, Reading, Stamp, ShelfEvent } from './types';
 
 export interface PublicShelf {
   username: string;
@@ -23,6 +24,7 @@ export interface Backend {
   /** estante de alguém pelo @ — null se não existe ou é privada */
   loadLibrary(username: string): Promise<LibraryData | null>;
   listPublic(): Promise<PublicShelf[]>;
+  saveStamps(owner: string, stamps: Stamp[]): Promise<Stamp[]>;
   saveProfile(p: Partial<Profile>): Promise<Profile>;
   insertBooks(rows: Book[]): Promise<ShelfEvent[]>;
   updateBook(id: string, patch: Partial<Book>): Promise<ShelfEvent[] | null>;
@@ -149,24 +151,42 @@ class SupabaseBackend implements Backend {
     }
   }
 
+  // O limite por resposta do Supabase pode ser menor que o acervo.
+  private async ownerRows<T extends {id:string}>(table: 'books'|'readings'|'quotes', owner:string) {
+    const rows:T[] = [];
+    let total: number | null = null;
+    for (;;) {
+      let q = this.sb.from(table).select('*', {count: rows.length ? undefined : 'exact'}).eq('user_id',owner).order('id').limit(500);
+      if (rows.length) q = q.gt('id',rows[rows.length-1].id);
+      const response = await q;
+      const part = this.check(response) as T[];
+      rows.push(...part);
+      total ??= response.count;
+      if (!part.length || (total !== null && rows.length>=total)) return rows;
+    }
+  }
+
   async loadLibrary(username: string): Promise<LibraryData | null> {
     const profile = this.check(await this.sb.from('profiles').select('*').eq('username', username.toLowerCase()).maybeSingle()) as Profile | null;
     if (!profile) return null;
-    const [b, r, q, e] = await Promise.all([
-      this.sb.from('books').select('*').eq('user_id', profile.id).order('created_at').limit(5000),
-      this.sb.from('readings').select('*').eq('user_id', profile.id).limit(10000),
-      this.sb.from('quotes').select('*').eq('user_id', profile.id).order('created_at').limit(10000),
-      this.eventsFor(profile.id)
+    const [b, r, q, e, passport] = await Promise.all([
+      this.ownerRows<Book>('books',profile.id),
+      this.ownerRows<Reading>('readings',profile.id),
+      this.ownerRows<Quote>('quotes',profile.id),
+      this.eventsFor(profile.id),
+      this.sb.rpc('read_passport', { owner_id: profile.id })
     ]);
     return {
       profile,
-      books: (this.check(b) as Book[]).map((x) => ({
+      stamps: (passport.data ?? []) as Stamp[],
+      passportUnavailable: !!passport.error,
+      books: b.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map((x) => ({
         ...x,
         series_index: x.series_index == null ? null : Number(x.series_index),
         progress_pct: x.progress_pct == null ? null : Number(x.progress_pct)
       })),
-      readings: (this.check(r) as Reading[]).map((x) => ({ ...x, rating: x.rating == null ? null : Number(x.rating) })),
-      quotes: this.check(q) as Quote[],
+      readings: r.map((x) => ({ ...x, rating: x.rating == null ? null : Number(x.rating) })),
+      quotes: q.sort((a,b)=>a.created_at.localeCompare(b.created_at)),
       shelf_events: e,
       shelf_baseline_version: shelfVersion
     };
@@ -183,6 +203,16 @@ class SupabaseBackend implements Backend {
     if (!id) throw new Error('Entre para editar');
     const { username: _ignored, id: _id, ...rest } = patch;
     return this.check(await this.sb.from('profiles').update(rest).eq('id', id).select().single()) as Profile;
+  }
+
+  async saveStamps(owner: string, stamps: Stamp[]) {
+    const rows = [...stamps].reverse().map(({ id, date, book_id }) => ({
+      user_id: owner, id, date: date ?? null, book_id: book_id ?? null
+    }));
+    const saved = this.check(await this.sb.from('passport_stamps')
+      .upsert(rows, { onConflict: 'user_id,id', ignoreDuplicates: true })
+      .select('id,date,book_id,position'));
+    return (saved ?? []).sort((a,b)=>b.position-a.position).map(({id,date,book_id}) => ({id,date,book_id})) as Stamp[];
   }
 
   private async chunked<T>(rows: T[], fn: (part: T[]) => PromiseLike<{ error: { message: string } | null }>) {
@@ -352,6 +382,14 @@ export class LocalBackend implements Backend {
   async listPublic() {
     return [];
   }
+  saveStamps(owner: string, stamps: Stamp[]) {
+    return this.mutate(d => {
+      if (owner !== d.profile?.id) throw new Error('Estante inválida');
+      const added = newStamps(d.stamps ?? [], stamps, d.books);
+      d.stamps = [...added, ...d.stamps ?? []];
+      return added;
+    });
+  }
   async saveProfile(patch: Partial<Profile>) {
     const d = this.read();
     d.profile = { ...(d.profile as Profile), ...patch, id: LOCAL_ID, username: LOCAL_USERNAME };
@@ -383,6 +421,7 @@ export class LocalBackend implements Backend {
   deleteBook(id: string) {
     return this.mutate((d) => {
       d.books = d.books.filter((b) => b.id !== id);
+      d.stamps = d.stamps?.map(s => s.book_id === id ? {...s, book_id: undefined} : s);
       d.shelf_events = d.shelf_events.filter(e => e.book_id !== id);
       d.readings = d.readings.filter((r) => r.book_id !== id);
       d.quotes = d.quotes.filter((q) => q.book_id !== id);

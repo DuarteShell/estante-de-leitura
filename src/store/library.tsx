@@ -1,7 +1,8 @@
+import { evaluatePassport, newStamps } from '../lib/passport';
 import { type EntryOrigin, booksWithCurrentExits, isExit, markPreviousExits, migrateShelf, initialEntry, normalizePossession, restoreEvents, shelfVersion } from '../lib/shelfEvents';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { backend, type PublicShelf } from '../lib/backend';
-import type { Book, BookStatus, LibraryData, Profile, Quote, Reading, ShelfEvent } from '../lib/types';
+import type { Book, BookStatus, LibraryData, Profile, Quote, Reading, ShelfEvent, Stamp } from '../lib/types';
 import { nameCase, normalizeBookNames, nowIso, titleCase, todayIso, uid } from '../lib/util';
 import { resetProgressPatch } from '../lib/progress';
 
@@ -25,6 +26,7 @@ interface Ctx extends LibraryData {
   mode: 'supabase' | 'local';
   canEdit: boolean;
   toast: string | null;
+  stampNotice: number | null;
   notify: (msg: string) => void;
   reload: () => Promise<void>;
   usernameAvailable: (u: string) => Promise<boolean>;
@@ -50,7 +52,7 @@ interface Ctx extends LibraryData {
   deleteShelfEvent: (id: string) => Promise<void>;
   addShelfEvent: (event: ShelfEvent) => Promise<void>;
   updateShelfEvent: (id: string, patch: Pick<ShelfEvent, 'event_type' | 'occurred_at'>) => Promise<void>;
-  importBatch: (books: Book[], readings: Reading[], quotes?: Quote[], shelfEvents?: ShelfEvent[]) => Promise<void>;
+  importBatch: (books: Book[], readings: Reading[], quotes?: Quote[], shelfEvents?: ShelfEvent[], stamps?: Stamp[]) => Promise<void>;
   uploadCover: (file: File) => Promise<string>;
   displayName: string;
   siteTitle: string;
@@ -132,6 +134,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<ViewStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [stampNotice, setStampNotice] = useState<number | null>(null);
   const toastTimer = useRef<number>();
   const dataRef = useRef(data);
   dataRef.current = data;
@@ -146,6 +149,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const editSeq = useRef(0);
 
   const notify = useCallback((msg: string) => {
+    setStampNotice(null);
     setToast(msg);
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
@@ -234,6 +238,32 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setData((d) => fn(d));
   };
 
+  // Calcula somente na própria estante. Espera o fim de edições compostas e agrupa avisos.
+  useEffect(() => {
+    if (!canEdit || !userId || !viewing || data.passportUnavailable || data.profile?.username !== viewing) return;
+    const saved = data.stamps ?? [];
+    const timer = window.setTimeout(async () => {
+      if (saved.length === 80) return;
+      const missing = newStamps(saved, evaluatePassport(data).stamps, data.books);
+      if (!missing.length) return;
+      try {
+        const added = await backend.saveStamps(userId, missing);
+        if (userIdRef.current !== userId || dataRef.current.profile?.id !== userId) return;
+        if (added.length !== missing.length) {
+          void load(viewing, true);
+          return;
+        }
+        patchState(d => ({...d, stamps: [...newStamps(d.stamps ?? [],added,d.books), ...d.stamps ?? []]}));
+        notify(added.length === 1 ? 'Novo selo no passaporte!' : 'Você ganhou ' + added.length + ' selos no passaporte!');
+        setStampNotice(added[0].id);
+      } catch {
+        if (dataRef.current.profile?.id !== userId) return;
+        notify('Não foi possível salvar os selos. Recarregue a estante para tentar novamente.');
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [canEdit,userId,data,viewing,notify,load]);
+
   // mantém a cópia local da própria estante em dia
   useEffect(() => {
     if (!canEdit || !data.profile) return;
@@ -318,7 +348,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   );
 
   const api = useMemo<
-    Omit<Ctx, keyof LibraryData | 'authReady' | 'me' | 'myBase' | 'viewing' | 'status' | 'base' | 'view' | 'error' | 'canEdit' | 'userId' | 'toast' | 'displayName' | 'siteTitle'>
+    Omit<Ctx, keyof LibraryData | 'authReady' | 'me' | 'myBase' | 'viewing' | 'status' | 'base' | 'view' | 'error' | 'canEdit' | 'userId' | 'stampNotice' | 'toast' | 'displayName' | 'siteTitle'>
   >(
     () => ({
       mode: backend.mode,
@@ -365,6 +395,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           await backend.deleteBook(id);
           patchState((d) => ({
             ...d,
+            stamps: d.stamps?.map(s => s.book_id === id ? {...s,book_id:undefined} : s),
             books: d.books.filter((b) => b.id !== id),
             shelf_events: d.shelf_events.filter(e => e.book_id !== id),
             readings: d.readings.filter((r) => r.book_id !== id),
@@ -473,7 +504,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
             shelf_events: d.shelf_events.map((event) => (event.id === id ? { ...event, ...changes } : event))
           }));
         }),
-      importBatch: (books, readings, quotes = [], shelfEvents) =>
+      importBatch: (books, readings, quotes = [], shelfEvents, restored) =>
         run(async () => {
           const current = dataRef.current;
           let addedEvents: ShelfEvent[];
@@ -485,8 +516,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           }
           if (readings.length) await backend.insertReadings(readings);
           if (quotes.length) await backend.insertQuotes(quotes);
+          const missing = newStamps(current.stamps ?? [], Array.isArray(restored) ? restored : [], [...current.books,...books]);
+          if (missing.length && current.profile) await backend.saveStamps(current.profile.id,missing);
           patchState((d) => ({
             ...d,
+            stamps: [...newStamps(d.stamps ?? [],missing,[...d.books,...books]), ...d.stamps ?? []],
             books: [...d.books, ...books],
             readings: [...d.readings, ...readings],
             quotes: [...d.quotes, ...quotes],
@@ -521,6 +555,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     view,
     canEdit,
     toast,
+    stampNotice,
     displayName,
     siteTitle
   };

@@ -1,14 +1,18 @@
+import { artUrl } from './PassportHighlights';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useLibrary } from '../store/library';
 import { PottedPlant } from './Decor';
 import { Icon, type IconName } from './Icon';
 
 export function Toast() {
-  const { toast } = useLibrary();
+  const { toast, stampNotice, canEdit, base } = useLibrary();
   if (!toast) return null;
   return (
     <div className="toast" role="status">
-      {toast}
+      {stampNotice && canEdit ? <Link className="stamp-notice" to={base+'/passaporte'}>
+        <img width={46} height={46} src={artUrl(stampNotice)} alt=""/>
+        <span>{toast}<br/><u>Ver passaporte</u></span>
+      </Link> : toast}
     </div>
   );
 }
@@ -29,6 +33,7 @@ export function PlainLayout() {
 export function Layout() {
   const { canEdit, siteTitle, mode, base, me, profile } = useLibrary();
   const loc = useLocation();
+  if (loc.pathname === base + "/passaporte") return <><Outlet /><Toast /></>;
   const wishActive = loc.pathname === `${base}/estante` && loc.search.includes('f=desejo');
   const items: { to: string; label: string; icon: IconName; end?: boolean }[] = [
     { to: base, label: 'Início', icon: 'home', end: true },

@@ -1,3 +1,4 @@
+import { validCover } from '../lib/passport';
 import { goalsByYear } from '../lib/goals';
 import { baseline } from '../lib/shelfEvents';
 import { useMemo, useState } from 'react';
@@ -165,13 +166,13 @@ export default function Import() {
     const quotes = backup.quotes.filter((q) => !haveQuotes.has(q.id) && okBooks.has(q.book_id));
     const shelfEvents = backup.shelf_events ?? baseline(books);
     try {
-      await lib.importBatch(books, readings, quotes, shelfEvents);
+      await lib.importBatch(books, readings, quotes, shelfEvents, backup.stamps);
       if (backup.profile) {
-        const { display_name, site_title, bio } = backup.profile;
+        const { display_name, site_title, bio, passport_cover } = backup.profile;
         const current = new Date().getFullYear();
         const exported = new Date(backup.exported_at).getFullYear() || current;
         const annual_goals = { ...goalsByYear(lib.profile, current), ...goalsByYear(backup.profile, current, exported) };
-        await lib.saveProfile({ display_name, site_title, bio, annual_goal: annual_goals[current], annual_goals });
+        await lib.saveProfile({ ...(validCover(passport_cover) ? {passport_cover} : {}), display_name, site_title, bio, annual_goal: annual_goals[current], annual_goals });
       }
       lib.notify(`Backup restaurado: ${books.length} livros novos`);
       nav(base);

@@ -1,0 +1,5 @@
+.cover{display:block;width:100%;aspect-ratio:.72;background:linear-gradient(90deg,#0003,transparent 3%,#ffffff14 5%,#0003 6%,transparent 8%),var(--color);color:#f5da94;padding:6% 5% 6% 9%;border-radius:4px 13px 13px 4px;box-shadow:0 3px #d5c6a7,0 5px var(--color),2px 8px 12px #422b1429;container-type:inline-size;margin-bottom:18px}
+.frame{border:1px solid #f5da9499;outline:1px solid #f5da9444;outline-offset:-5px;border-radius:4px;display:flex;height:100%;flex-direction:column;justify-content:space-evenly;align-items:center}
+.title{font:600 15cqw/1.08 Fraunces,Georgia,serif;letter-spacing:-.03em}
+.cover img{width:85%}
+.cover b{font-size:5.5cqw}

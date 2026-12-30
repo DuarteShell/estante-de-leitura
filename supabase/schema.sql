@@ -401,3 +401,43 @@ create policy "capas: dono apaga" on storage.objects for delete to authenticated
 --   set encrypted_password = crypt('123456', gen_salt('bf'))
 --   where email = 'fulana@estante-de-leitura.app';
 -- =============================================================
+
+-- ---------- Passaporte literário ----------
+alter table public.profiles add column if not exists passport_cover text not null default 'Verde-musgo'
+  check (passport_cover in ('Verde-musgo','Vinho','Azul-petróleo','Marrom'));
+
+create table if not exists public.passport_stamps (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  id smallint not null check (id between 1 and 80),
+  position bigint generated always as identity,
+  recorded_at timestamptz not null default now(),
+  date text check (date ~ '^[0-9]{4}(-[0-9]{2}-[0-9]{2})?$'),
+  book_id uuid,
+  primary key (user_id, id),
+  foreign key (book_id,user_id) references public.books(id,user_id) on delete set null (book_id)
+);
+alter table public.passport_stamps enable row level security;
+revoke all on public.passport_stamps from anon, authenticated;
+grant select, insert (user_id,id,date,book_id) on public.passport_stamps to authenticated;
+drop policy if exists "leitor consulta passaporte" on public.passport_stamps;
+create policy "leitor consulta passaporte" on public.passport_stamps for select to authenticated
+  using (user_id = auth.uid());
+drop policy if exists "leitor registra selo" on public.passport_stamps;
+create policy "leitor registra selo" on public.passport_stamps for insert to authenticated
+  with check (user_id = auth.uid());
+
+-- Visitantes recebem somente três números de selo, sem livro ou data.
+create or replace function public.read_passport(owner_id uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(item order by position desc), '[]'::jsonb)
+  from (
+    select position, case when owner_id = auth.uid()
+      then jsonb_strip_nulls(jsonb_build_object('id',id,'date',date,'book_id',book_id))
+      else jsonb_build_object('id',id) end as item
+    from public.passport_stamps
+    where user_id = owner_id and (owner_id = auth.uid() or public.is_public_owner(owner_id))
+    order by position desc limit case when owner_id = auth.uid() then 80 else 3 end
+  ) recent;
+$$;
+revoke all on function public.read_passport(uuid) from public;
+grant execute on function public.read_passport(uuid) to anon, authenticated;

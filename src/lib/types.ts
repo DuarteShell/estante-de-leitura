@@ -5,6 +5,8 @@ export type ReadingStatus = 'lendo' | 'lido' | 'abandonado';
 export type ReadingFormat = 'fisico' | 'kindle' | 'audiobook' | 'outro';
 
 export interface Profile {
+  passport_cover?: string;
+  created_at?: string;
   id: string;
   username: string;
   is_public: boolean;
@@ -114,7 +116,15 @@ export interface ShelfEvent {
   occurred_at: string | null;
 }
 
+export interface Stamp {
+  id: number;
+  date?: string;
+  book_id?: string;
+}
+
 export interface LibraryData {
+  stamps?: Stamp[];
+  passportUnavailable?: boolean;
   profile: Profile | null;
   books: Book[];
   readings: Reading[];

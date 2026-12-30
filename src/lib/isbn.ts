@@ -1,3 +1,4 @@
+import { knownGenre } from './genres';
 /** Busca de dados de livros: BrasilAPI (ótima p/ edições brasileiras) → Google Books → Open Library */
 
 export interface FoundBook {
@@ -29,6 +30,8 @@ export function isValidIsbn(raw: string) {
 }
 
 const GENRE_PT: [RegExp, string][] = [
+  [/historical fiction|ficcao historica/i, 'Ficção histórica'],
+  [/non[- ]?fiction|nao ficcao/i, 'Não ficção'],
   [/science fiction|ficcao cientifica/i, 'Ficção científica'],
   [/fantasy|fantasia/i, 'Fantasia'],
   [/romance|love/i, 'Romance'],
@@ -52,6 +55,8 @@ const GENRE_PT: [RegExp, string][] = [
 export function translateGenres(cats: string[]): string[] {
   const out = new Set<string>();
   for (const c of cats) {
+    const exact = knownGenre(c);
+    if (exact) { out.add(exact); continue; }
     const plain = c.normalize('NFD').replace(/[̀-ͯ]/g, '');
     const hit = GENRE_PT.find(([re]) => re.test(plain));
     if (hit) out.add(hit[1]);

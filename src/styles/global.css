@@ -727,3 +727,13 @@ a.rec:hover { background: var(--sage-l); color: var(--ink); }
 .shelf-date-fields .shelf-select { grid-template-rows: 0 auto; gap: 0; }
 .shelf-date-fields .shelf-select > select { padding-inline: 8px 22px; font-size: 14px; }
 .shelf-date-fields .shelf-select > svg { margin-inline-end: 5px; }
+
+.stamp-notice, .stamp-notice:hover { display:flex; align-items:center; gap:12px; color:var(--paper); text-decoration:none; }
+.stamp-notice img { object-fit:contain; }
+@media (prefers-reduced-motion:no-preference) {
+  .stamp-notice img { animation: seal .28s ease-out; }
+  @keyframes seal { from { transform:scale(1.35) rotate(-12deg); opacity:0; } }
+}
+@media (prefers-reduced-motion:reduce) {
+  .toast { animation:none; }
+}

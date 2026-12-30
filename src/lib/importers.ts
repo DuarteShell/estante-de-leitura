@@ -1,3 +1,4 @@
+import { addGenres } from './genres';
 /**
  * Importação de planilhas de leitura: Notion, Goodreads, StoryGraph ou qualquer CSV
  * (Skoob, Skeelo, Google Sheets, Excel...) via mapeamento de colunas.
@@ -344,11 +345,11 @@ export function normalizeFile(file: ParsedFile, opts: NormalizeOptions): ImportI
 
     const genreRaw = get(row, 'genre');
     const genres = genreRaw
-      ? genreRaw
+      ? addGenres([], genreRaw
           .split(/[,;|]/)
           .map((g) => g.trim())
           .filter((g) => g && !/^(read|to-read|currently-reading|favorites)$/i.test(g))
-          .slice(0, 4)
+          )
       : [];
 
     const isbnRaw = get(row, 'isbn').replace(/[="]/g, '');
