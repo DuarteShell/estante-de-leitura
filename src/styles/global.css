@@ -98,9 +98,9 @@ h3 { font-size: 17px; }
 }
 .nav-add:hover { color: var(--paper); background: var(--moss-d); }
 
-@media (max-width: 380px) {
+@media (max-width: 420px) {
   .bottom-nav { padding-inline: 2px; }
-  .bottom-nav .nav-item { padding-inline: 1px; font-size: 10px; }
+  .bottom-nav .nav-item { padding-inline: 1px; min-width: 0; font-size: clamp(9px, 2.7vw, 11px); }
   .nav-add { width: 48px; height: 48px; }
 }
 

@@ -1,3 +1,4 @@
+import { goalsByYear } from '../lib/goals';
 import { baseline } from '../lib/shelfEvents';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -166,8 +167,11 @@ export default function Import() {
     try {
       await lib.importBatch(books, readings, quotes, shelfEvents);
       if (backup.profile) {
-        const { display_name, site_title, bio, annual_goal } = backup.profile;
-        await lib.saveProfile({ display_name, site_title, bio, annual_goal });
+        const { display_name, site_title, bio } = backup.profile;
+        const current = new Date().getFullYear();
+        const exported = new Date(backup.exported_at).getFullYear() || current;
+        const annual_goals = { ...goalsByYear(lib.profile, current), ...goalsByYear(backup.profile, current, exported) };
+        await lib.saveProfile({ display_name, site_title, bio, annual_goal: annual_goals[current], annual_goals });
       }
       lib.notify(`Backup restaurado: ${books.length} livros novos`);
       nav(base);

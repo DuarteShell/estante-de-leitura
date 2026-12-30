@@ -34,6 +34,7 @@ export function Layout() {
     { to: base, label: 'Início', icon: 'home', end: true },
     { to: `${base}/leituras`, label: 'Leituras', icon: 'readings' },
     { to: `${base}/estante`, label: 'Estante', icon: 'shelf' },
+    { to: `${base}/metas`, label: 'Metas', icon: 'flag' },
     { to: `${base}/estatisticas`, label: 'Estatísticas', icon: 'chart' },
     { to: `${base}/perfil`, label: canEdit ? 'Perfil' : 'Sobre', icon: 'user' }
   ];
@@ -107,7 +108,7 @@ export function Layout() {
       </main>
 
       <nav className="bottom-nav" aria-label="Navegação principal">
-        {items.slice(0, 2).map((it) => (
+        {items.slice(0, 3).map((it) => (
           <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => cls(isActive)}>
             <Icon name={it.icon} />
             {it.label}
@@ -118,7 +119,7 @@ export function Layout() {
             <Icon name="plus" size={26} stroke={2.2} />
           </Link>
         )}
-        {items.slice(2).map((it) => (
+        {items.slice(3).map((it) => (
           <NavLink key={it.to} to={it.to} className={({ isActive }) => cls(isActive)}>
             <Icon name={it.icon} />
             {it.label}

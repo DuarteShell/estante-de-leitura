@@ -3,6 +3,7 @@ import { HashRouter, Link, Navigate, Route, Routes, useLocation, useParams } fro
 import { HangingPlant } from './components/Decor';
 import { Layout, PlainLayout } from './components/Layout';
 import BookDetail from './pages/BookDetail';
+import Goals from './pages/Goals';
 import Home from './pages/Home';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
@@ -93,6 +94,7 @@ function Routing() {
           <Route path="leituras" element={<Readings />} />
           <Route path="estante" element={<ShelfPage />} />
           <Route path="livro/:id" element={<BookDetail />} />
+          <Route path="metas" element={<Goals />} />
           <Route path="estatisticas" element={<Statistics />} />
           <Route path="perfil" element={<Profile />} />
           <Route path="adicionar" element={<AddBook />} />

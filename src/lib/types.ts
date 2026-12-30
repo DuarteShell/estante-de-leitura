@@ -12,6 +12,7 @@ export interface Profile {
   site_title: string | null;
   bio: string | null;
   annual_goal: number | null;
+  annual_goals?: Record<number, number | null>;
   /** enfeites e estilo da estante (null = enfeites automáticos) */
   shelf_decor?: ShelfDecor | null;
 }

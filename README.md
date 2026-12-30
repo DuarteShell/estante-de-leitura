@@ -97,7 +97,7 @@ npm run test:import -- caminho/arquivo.csv
 ## Modelo de dados
 
 ```
-profiles   @usuário (login e link), nome, nome do site, frase, meta anual, pública/privada
+profiles   @usuário (login e link), nome, nome do site, frase, metas por ano, pública/privada
 books      livro na estante: título, autor, ISBN, capa, gêneros, páginas,
            status (nao_lido | lendo | lido | abandonado | desejo), tenho?, venda/doação, página atual, anotações
 readings   cada leitura de um livro: status, início, término, ano (se não lembrar a data),
@@ -128,3 +128,9 @@ src/
                 Início, Leituras, Estante, Adicionar, Livro, Importar, Estatísticas, Perfil
 supabase/schema.sql
 ```
+
+## Metas de leitura
+
+Em bancos Supabase existentes, execute [supabase/goals.sql](supabase/goals.sql) no editor SQL antes de publicar. Novas instalações já incluem a alteração em `schema.sql`. A migração local é automática.
+
+A meta única anterior é associada a 2026, ano de lançamento do histórico. Na virada, o app usa a meta do ano anterior se ainda não houver planejamento para o novo ano. A edição preserva os demais anos. Os resultados usam as leituras concluídas de cada ano e acompanham correções nas datas.

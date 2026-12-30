@@ -53,7 +53,7 @@ const strip = <T extends object>(row: T): T => {
 };
 
 function friendly(msg: string) {
-  if (/(series|shelf_position|queued_at|shelf_decor|progress_pct|audio_minutes|audio_position|exit_reason|shelf_events|current_exit|restore_shelf).*(column|schema cache|relation|permission|row-level security)|column.*(series|shelf_position|queued_at|shelf_decor|progress_pct|audio_minutes|audio_position|exit_reason|shelf_events|current_exit|restore_shelf)/i.test(msg))
+  if (/(series|shelf_position|queued_at|annual_goals|shelf_decor|progress_pct|audio_minutes|audio_position|exit_reason|shelf_events|current_exit|restore_shelf).*(column|schema cache|relation|permission|row-level security)|column.*(series|shelf_position|queued_at|annual_goals|shelf_decor|progress_pct|audio_minutes|audio_position|exit_reason|shelf_events|current_exit|restore_shelf)/i.test(msg))
     return 'Falta atualizar o banco: rode o supabase/schema.sql de novo no Supabase';
   if (/invalid login credentials/i.test(msg)) return '@usuário ou PIN incorretos';
   if (/already registered|already exists/i.test(msg)) return 'Esse @ já está em uso';
@@ -297,7 +297,10 @@ export class LocalBackend implements Backend {
     } catch {
       return empty;
     }
-    if (!raw) return empty;
+    if (!raw) {
+      fresh.annual_goals = { [new Date().getFullYear()]: fresh.annual_goal };
+      return empty;
+    }
     let d: LibraryData;
     try {
       d = JSON.parse(raw) as LibraryData;
@@ -305,8 +308,10 @@ export class LocalBackend implements Backend {
       return empty;
     }
     d.profile = { ...fresh, ...d.profile, id: LOCAL_ID, username: LOCAL_USERNAME };
-    if (d.shelf_baseline_version !== shelfVersion) {
-      migrateShelf(d);
+    const migrateGoals = !d.profile.annual_goals;
+    if (migrateGoals) d.profile.annual_goals = { 2026: d.profile.annual_goal };
+    if (migrateGoals || d.shelf_baseline_version !== shelfVersion) {
+      if (d.shelf_baseline_version !== shelfVersion) migrateShelf(d);
       this.write(d);
     }
     return d;

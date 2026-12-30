@@ -1,3 +1,4 @@
+import { goalProgress, goalsByYear } from '../lib/goals';
 import { SeriesRating } from '../components/SeriesRating';
 import { canReadNext, isArchived, possession } from '../lib/shelfEvents';
 import { useMemo, useState } from 'react';
@@ -319,21 +320,8 @@ export default function Home() {
   const insights = useMemo(() => shelfInsights(books, readings), [books, readings]);
   const fromShelf = shelfPct.notStarted + shelfPct.abandoned > 0;
   const picks = fromShelf ? insights.suggestions : insights.wishSuggestions;
-  const goal = profile?.annual_goal ?? null;
-  const goalInfo = useMemo(() => {
-    if (!goal || year !== thisYear) return null;
-    const now = new Date();
-    const elapsed = now.getMonth() + now.getDate() / new Date(thisYear, now.getMonth() + 1, 0).getDate();
-    const left = Math.max(0, goal - s.books);
-    return {
-      pct: Math.min(100, Math.round((s.books / goal) * 100)),
-      left,
-      perMonth: left / Math.max(0.5, 12 - elapsed),
-      // no ritmo atual, quantos livros até o fim do ano
-      projection: Math.round((s.books / Math.max(1, elapsed)) * 12),
-      behind: Math.max(0, Math.floor((goal * elapsed) / 12) - s.books)
-    };
-  }, [goal, year, thisYear, s.books]);
+  const goal = goalsByYear(profile, thisYear)[thisYear];
+  const goalInfo = goal && year === thisYear ? goalProgress(goal, s.books, new Date()) : null;
   const maxMonth = Math.max(1, ...s.months);
   const activeMonths = s.months.filter((n) => n > 0).length;
   const bestMonth = s.months.indexOf(Math.max(...s.months));
@@ -499,16 +487,19 @@ export default function Home() {
             </div>
 
             {!(goal && year === thisYear) && canEdit && year === thisYear && (
-              <Link to={`${base}/perfil`} className="card flat row" style={{ textDecoration: 'none', color: 'var(--ink)' }}>
+              <Link to={`${base}/metas`} className="card flat row" style={{ textDecoration: 'none', color: 'var(--ink)' }}>
                 <Icon name="flag" /> <span className="grow">Defina uma meta de leitura para {year}</span> <Icon name="back" size={18} className="flip" />
               </Link>
             )}
 
             {goalInfo && (
               <section className="card stack ring-card" style={{ gap: 14 }}>
-                <span className="eyebrow">Meta de {year}</span>
+                <div className="row">
+                  <span className="eyebrow grow">Meta de {year}</span>
+                  <Link className="small" to={base + '/metas'}>Ver metas</Link>
+                </div>
                 <div className="shelf-body">
-                  <Ring pct={goalInfo.pct} label="da meta" color="var(--moss)" />
+                  <Ring pct={Math.min(100, goalInfo.pct)} label="da meta" color="var(--moss)" />
                   <div className="kpis four">
                     <Kpi icon="book" value={String(s.books)} label={`de ${goal} livros`} bg="var(--sage-l)" fg="var(--moss)" />
                     <Kpi

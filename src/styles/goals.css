@@ -1,0 +1,37 @@
+.goals .goal-current {
+  background: linear-gradient(120deg, var(--paper), var(--sage-l));
+  padding: clamp(16px, 4vw, 30px);
+}
+.goal-current h2, .goal-current strong {
+  font: 600 clamp(24px, 4vw, 34px)/1.1 var(--serif);
+  color: var(--moss-d);
+}
+.goal-track {
+  height: 12px;
+  background: var(--tan-2);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.goal-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--moss);
+}
+.goal-current .goal-track { height: 18px; }
+.goal-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 16px;
+  padding-top: 18px;
+  border-top: 1px solid var(--sage);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.goal-numbers b {
+  display: block;
+  font: 600 22px/1.4 var(--serif);
+  color: var(--ink);
+}
+.goals h3 { font: 600 23px var(--serif); }
+.goals a { font-weight: 800; }

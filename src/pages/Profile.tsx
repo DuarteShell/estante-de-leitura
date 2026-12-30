@@ -13,7 +13,6 @@ export default function Profile() {
   const [name, setName] = useState(profile?.display_name ?? '');
   const [title, setTitle] = useState(profile?.site_title ?? '');
   const [bio, setBio] = useState(profile?.bio ?? '');
-  const [goal, setGoal] = useState(profile?.annual_goal ? String(profile.annual_goal) : '');
   const [isPublic, setIsPublic] = useState(profile?.is_public ?? true);
   const [saving, setSaving] = useState(false);
   const [newPin, setNewPin] = useState('');
@@ -27,7 +26,6 @@ export default function Profile() {
     setName(profile?.display_name ?? '');
     setTitle(profile?.site_title ?? '');
     setBio(profile?.bio ?? '');
-    setGoal(profile?.annual_goal ? String(profile.annual_goal) : '');
     setIsPublic(profile?.is_public ?? true);
   }, [profile]);
 
@@ -85,7 +83,6 @@ export default function Profile() {
               display_name: name.trim() || 'Leitor',
               site_title: title.trim() || null,
               bio: bio.trim() || null,
-              annual_goal: goal ? Number(goal) : null,
               is_public: isPublic
             });
             lib.notify('Perfil salvo');
@@ -106,10 +103,9 @@ export default function Profile() {
           <span>Frase de apresentação</span>
           <input className="input" value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Ex.: Leitora de fantasia e romances fofos" />
         </label>
-        <label className="field">
-          <span>Meta de livros por ano</span>
-          <input className="input" type="number" inputMode="numeric" min={1} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="24" />
-        </label>
+        <Link className="btn" to={base + '/metas'}>
+          <Icon name="flag" size={18} /> Gerenciar metas de leitura
+        </Link>
         {mode === 'supabase' && (
           <div className="field">
             <span>Quem pode ver sua estante</span>

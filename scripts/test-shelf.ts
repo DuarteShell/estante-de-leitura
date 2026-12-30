@@ -1,3 +1,4 @@
+import { goalsByYear, goalProgress } from '../src/lib/goals';
 import { seriesRating } from '../src/lib/util';
 import { strict as assert } from 'node:assert';
 import { test, beforeEach } from 'node:test';
@@ -421,4 +422,31 @@ test('saga em andamento ganha o selo com média 4,5 e inclui o volume vendido j�
   assert.equal(open.read, 2);
   assert.deepEqual(open.rating, rating);
   assert.equal(seriesRating([first], readings)?.isFavorite, true);
+});
+
+test('a meta antiga continua na virada e a edição preserva os anos anteriores', async () => {
+  raw = JSON.stringify({ ...await read(), profile: { annual_goal: 24 } });
+  const { profile } = await read();
+  const goals = goalsByYear(profile, 2027);
+  assert.deepEqual(goals, { 2026: 24, 2027: 24 });
+  await backend.saveProfile({ annual_goals: { ...goals, 2025: 10, 2027: 35, 2028: 40 }, annual_goal: 35 });
+  const saved = (await read()).profile;
+  assert.deepEqual(goalsByYear(saved, 2029), { 2025: 10, 2026: 24, 2027: 35, 2028: 40, 2029: 40 });
+});
+
+test('remoção interrompe a repetição e não apaga o planejamento futuro', async () => {
+  const saved = await backend.saveProfile({ annual_goals: { 2026: 24, 2027: null, 2029: 12 } });
+  assert.deepEqual(goalsByYear(saved, 2028), { 2026: 24, 2027: null, 2028: null, 2029: 12 });
+});
+
+test('o progresso conta somente leituras concluídas do ano e permite superar 100%', () => {
+  const readings = [
+    { year: 2026, status: 'lido' }, { year: 2027, status: 'lendo' },
+    { year: 2027, status: 'lido' }, { finished_at: '2027-05-03', status: 'lido' },
+    { year: 2027, status: 'lido' }
+  ] as Reading[];
+  const count = yearStats(2027, [], readings).books;
+  assert.deepEqual(goalProgress(2, count, new Date(2027, 5, 30)), {
+    pct: 150, left: 0, perMonth: 0, behind: 0, projection: 6
+  });
 });
