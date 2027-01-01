@@ -341,6 +341,11 @@ export default function Home() {
           <p className="sub" style={{ margin: '4px 0 0' }}>
             {profile?.bio || (canEdit ? 'Seu recanto de leitura' : `O que ${displayName} anda lendo`)}
           </p>
+          {canEdit && (
+            <Link to={base + '/habitos'} className="btn btn-sm" style={{ marginTop: 10 }}>
+              <Icon name="calendar" size={17} /> Hábitos de leitura
+            </Link>
+          )}
         </div>
         <HangingPlant style={{ position: 'absolute', right: -6, top: -28 }} />
       </header>
@@ -444,7 +449,7 @@ export default function Home() {
                 {insights.openSeries.length > 0 && (
                   <div className="stack">
                     <div className="row between wrap" style={{ gap: 8 }}>
-                      <span className="eyebrow">Sagas em aberto</span>
+                      <span className="eyebrow">Sagas em aberto ({fmtNum(insights.openSeries.length)})</span>
                       <div className="vol-legend">
                         {(Object.keys(VOL_LABEL) as VolumeState[]).map((k) => (
                           <span key={k}>
@@ -454,7 +459,7 @@ export default function Home() {
                       </div>
                     </div>
                     <div className="stack" style={{ gap: 14 }}>
-                      {insights.openSeries.map((o) => (
+                      {insights.openSeries.slice(0, 3).map((o) => (
                         <SagaRow key={o.name} o={o} base={base} />
                       ))}
                     </div>

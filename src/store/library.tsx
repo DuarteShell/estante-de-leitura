@@ -1,3 +1,4 @@
+import { validReadingDays } from '../lib/habits';
 import { evaluatePassport, newStamps } from '../lib/passport';
 import { eventMonth, type EntryOrigin, booksWithCurrentExits, isExit, markPreviousExits, migrateShelf, initialEntry, normalizePossession, restoreEvents, shelfVersion } from '../lib/shelfEvents';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -36,6 +37,7 @@ interface Ctx extends LibraryData {
   changePin: (pin: string) => Promise<void>;
   listPublic: () => Promise<PublicShelf[]>;
   signOut: () => Promise<void>;
+  setReadingDay: (day: string, read: boolean) => Promise<void>;
   saveProfile: (p: Partial<Profile>) => Promise<void>;
   addBook: (b: NewBook, reading?: NewReading | null, origin?: EntryOrigin, entryDate?: string) => Promise<string>;
   updateBook: (id: string, patch: Partial<Book>) => Promise<void>;
@@ -53,7 +55,7 @@ interface Ctx extends LibraryData {
   deleteShelfEvent: (id: string) => Promise<void>;
   addShelfEvent: (event: ShelfEvent) => Promise<void>;
   updateShelfEvent: (id: string, patch: Pick<ShelfEvent, 'event_type' | 'occurred_at'>) => Promise<void>;
-  importBatch: (books: Book[], readings: Reading[], quotes?: Quote[], shelfEvents?: ShelfEvent[], stamps?: Stamp[]) => Promise<void>;
+  importBatch: (books: Book[], readings: Reading[], quotes?: Quote[], shelfEvents?: ShelfEvent[], stamps?: Stamp[], days?: string[]) => Promise<void>;
   uploadCover: (file: File) => Promise<string>;
   displayName: string;
   siteTitle: string;
@@ -402,6 +404,21 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           clearCache();
           await reload();
         }),
+      setReadingDay: (day, read) =>
+        run(async () => {
+          const owner = userIdRef.current;
+          if (!owner || dataRef.current.profile?.id !== owner || !validReadingDays([day]).length)
+            throw new Error('Não foi possível alterar este dia.');
+          if (read) await backend.addReadingDays(owner, [day]);
+          else await backend.removeReadingDay(owner, day);
+          patchState(d => {
+            if (d.profile?.id !== owner) return d;
+            const days = new Set(d.reading_days);
+            if (read) days.add(day);
+            else days.delete(day);
+            return { ...d, reading_days: [...days] };
+          });
+        }),
       saveProfile: (p) =>
         run(async () => {
           const profile = await backend.saveProfile(p);
@@ -535,9 +552,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
             shelf_events: d.shelf_events.map((event) => (event.id === id ? { ...event, ...changes } : event))
           }));
         }),
-      importBatch: (books, readings, quotes = [], shelfEvents, restored) =>
+      importBatch: (books, readings, quotes = [], shelfEvents, restored, days) =>
         run(async () => {
           const current = dataRef.current;
+          const restoredDays = validReadingDays(days);
+          if (restoredDays.length && current.habitsUnavailable)
+            throw new Error('Atualize o banco com supabase/schema.sql antes de restaurar o calendário.');
           let addedEvents: ShelfEvent[];
           if (shelfEvents !== undefined) {
             addedEvents = restoreEvents([...current.books, ...books], current.shelf_events, markPreviousExits(books, shelfEvents));
@@ -547,10 +567,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           }
           if (readings.length) await backend.insertReadings(readings);
           if (quotes.length) await backend.insertQuotes(quotes);
+          if (restoredDays.length && current.profile) await backend.addReadingDays(current.profile.id, restoredDays);
           const missing = newStamps(current.stamps ?? [], Array.isArray(restored) ? restored : [], [...current.books,...books]);
           if (missing.length && current.profile) await backend.saveStamps(current.profile.id,missing);
           patchState((d) => ({
             ...d,
+            reading_days: [...new Set([...(d.reading_days ?? []), ...restoredDays])],
             stamps: [...newStamps(d.stamps ?? [],missing,[...d.books,...books]), ...d.stamps ?? []],
             books: [...d.books, ...books],
             readings: [...d.readings, ...readings],

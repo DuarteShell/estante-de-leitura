@@ -61,6 +61,11 @@ export function Layout() {
         <Link to={`${base}/estante?f=desejo`} className={cls(wishActive)}>
           <Icon name="heart" /> Lista de desejos
         </Link>
+        {canEdit && (
+          <NavLink to={base + '/habitos'} className={({ isActive }) => cls(isActive)}>
+            <Icon name="calendar" /> Hábitos de leitura
+          </NavLink>
+        )}
         {items.slice(3).map((it) => (
           <NavLink key={it.to} to={it.to} className={({ isActive }) => cls(isActive)}>
             <Icon name={it.icon} /> {it.label}

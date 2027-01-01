@@ -166,7 +166,7 @@ export default function Import() {
     const quotes = backup.quotes.filter((q) => !haveQuotes.has(q.id) && okBooks.has(q.book_id));
     const shelfEvents = backup.shelf_events ?? baseline(books);
     try {
-      await lib.importBatch(books, readings, quotes, shelfEvents, backup.stamps);
+      await lib.importBatch(books, readings, quotes, shelfEvents, backup.stamps, backup.reading_days);
       if (backup.profile) {
         const { display_name, site_title, bio, passport_cover } = backup.profile;
         const current = new Date().getFullYear();

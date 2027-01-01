@@ -503,3 +503,12 @@ test('perfil inclui o ano novo antes da primeira conclusão e separa o históric
   assert.equal(readerProfile(2026, [book], readings, now).books, 1);
   assert.equal(readerProfile('all', [book], readings, now).books, 2);
 });
+
+test('o total de sagas em aberto inclui as que ficam fora das três exibidas', () => {
+  const open = Array.from({ length: 6 }, (_, i) => ({
+    ...book, id: String(i), series: 'Saga ' + i, series_index: 1, series_total: 2
+  }));
+  const completed = { ...open[0], id: 'final', series_index: 2 };
+  const unstarted: Book = { ...open[1], id: 'nova', series: 'Nova', status: 'nao_lido' };
+  assert.equal(shelfInsights([...open, completed, unstarted], []).openSeries.length, 5);
+});

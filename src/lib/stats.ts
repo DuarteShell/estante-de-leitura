@@ -334,7 +334,7 @@ export function shelfInsights(catalog: Book[], readings: Reading[], now = new Da
   return {
     pace,
     monthsToClear,
-    openSeries: openSeries.slice(0, 4),
+    openSeries,
     // abandonados da estante também entram (com penalidade no peso)
     suggestions: rank([...unread, ...books.filter((b) => b.status === 'abandonado' && (b.owned || nextIds.has(b.id)))]),
     wishSuggestions: rank(books.filter((b) => b.status === 'desejo'))

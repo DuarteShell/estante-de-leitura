@@ -24,6 +24,8 @@ export interface Backend {
   /** estante de alguém pelo @ — null se não existe ou é privada */
   loadLibrary(username: string): Promise<LibraryData | null>;
   listPublic(): Promise<PublicShelf[]>;
+  addReadingDays(owner: string, days: string[]): Promise<void>;
+  removeReadingDay(owner: string, day: string): Promise<void>;
   saveStamps(owner: string, stamps: Stamp[]): Promise<Stamp[]>;
   saveProfile(p: Partial<Profile>): Promise<Profile>;
   insertBooks(rows: Book[]): Promise<ShelfEvent[]>;
@@ -152,7 +154,7 @@ class SupabaseBackend implements Backend {
   }
 
   // O limite por resposta do Supabase pode ser menor que o acervo.
-  private async ownerRows<T extends {id:string}>(table: 'books'|'readings'|'quotes', owner:string) {
+  private async ownerRows<T extends {id:string}>(table: 'books'|'readings'|'quotes'|'reading_days', owner:string) {
     const rows:T[] = [];
     let total: number | null = null;
     for (;;) {
@@ -169,17 +171,22 @@ class SupabaseBackend implements Backend {
   async loadLibrary(username: string): Promise<LibraryData | null> {
     const profile = this.check(await this.sb.from('profiles').select('*').eq('username', username.toLowerCase()).maybeSingle()) as Profile | null;
     if (!profile) return null;
-    const [b, r, q, e, passport] = await Promise.all([
+    const [b, r, q, e, passport, days] = await Promise.all([
       this.ownerRows<Book>('books',profile.id),
       this.ownerRows<Reading>('readings',profile.id),
       this.ownerRows<Quote>('quotes',profile.id),
       this.eventsFor(profile.id),
-      this.sb.rpc('read_passport', { owner_id: profile.id })
+      this.sb.rpc('read_passport', { owner_id: profile.id }),
+      this.currentUserId().then(id => id === profile.id
+        ? this.ownerRows<{ id: string }>('reading_days', id).catch(() => null)
+        : undefined)
     ]);
     return {
       profile,
       stamps: (passport.data ?? []) as Stamp[],
       passportUnavailable: !!passport.error,
+      reading_days: days?.map(row => row.id),
+      habitsUnavailable: days === null,
       books: b.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map((x) => ({
         ...x,
         series_index: x.series_index == null ? null : Number(x.series_index),
@@ -190,6 +197,14 @@ class SupabaseBackend implements Backend {
       shelf_events: e,
       shelf_baseline_version: shelfVersion
     };
+  }
+
+  async addReadingDays(owner: string, days: string[]) {
+    await this.chunked(days.map(id => ({ user_id: owner, id })), part =>
+      this.sb.from('reading_days').upsert(part, { onConflict: 'user_id,id', ignoreDuplicates: true }));
+  }
+  async removeReadingDay(owner: string, day: string) {
+    this.check(await this.sb.from('reading_days').delete().eq('user_id', owner).eq('id', day));
   }
 
   async listPublic() {
@@ -376,6 +391,13 @@ export class LocalBackend implements Backend {
   async signIn() {}
   async changePin() {}
   async signOut() {}
+  async addReadingDays(_owner: string, days: string[]) {
+    return this.mutate(d => { d.reading_days = [...new Set([...(d.reading_days ?? []), ...days])]; });
+  }
+  async removeReadingDay(_owner: string, day: string) {
+    return this.mutate(d => { d.reading_days = d.reading_days?.filter(id => id !== day); });
+  }
+
   async loadLibrary(username: string) {
     return username === LOCAL_USERNAME ? this.read() : null;
   }
