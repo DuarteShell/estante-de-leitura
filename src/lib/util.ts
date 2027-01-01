@@ -2,8 +2,7 @@ import type { Book, Reading } from './types';
 
 export const uid = () => crypto.randomUUID();
 export const nowIso = () => new Date().toISOString();
-export const todayIso = () => {
-  const d = new Date();
+export const todayIso = (d = new Date()) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 

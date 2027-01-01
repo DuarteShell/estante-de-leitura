@@ -11,15 +11,17 @@ import { useLibrary } from '../store/library';
 type Fmt = 'todos' | ReadingFormat;
 
 export default function Readings() {
-  const { books, readings, base } = useLibrary();
+  const { books, readings, base, today } = useLibrary();
   const [params, setParams] = useSearchParams();
-  const years = useMemo(() => availableYears(readings), [readings]);
+  const current = today.getFullYear();
+  const years = useMemo(() => availableYears(readings, current), [readings, current]);
   const isLegacy = params.get('ano') === 'legado';
-  const year = Number(params.get('ano')) || years[0];
+  const year = Number(params.get('ano')) || current;
   const fmt = (params.get('formato') as Fmt) || 'todos';
   const set = (k: string, v: string) => {
     const p = new URLSearchParams(params);
-    p.set(k, v);
+    if (k === 'ano' && v === String(current)) p.delete(k);
+    else p.set(k, v);
     setParams(p, { replace: true });
   };
 

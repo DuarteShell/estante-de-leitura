@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { availableYears, readerProfile, SIZE_LABELS, type AxisKey, type Period, type ProfileAxis } from '../lib/stats';
 import { FORMAT_SHORT, type Book, type ReadingFormat } from '../lib/types';
-import { fmtNum, fmtRating, readingYear } from '../lib/util';
+import { fmtNum, fmtRating } from '../lib/util';
 import { useLibrary } from '../store/library';
 import { Icon, type IconName } from './Icon';
 import { ChipGroup, Cover, Empty, Fav } from './ui';
@@ -150,32 +150,26 @@ function Record({ label, book, title, icon, detail, base }: {
 /* ---------------- página ---------------- */
 
 export function ReaderProfile() {
-  const { books, readings, base, displayName } = useLibrary();
-  const thisYear = new Date().getFullYear();
+  const { books, readings, base, displayName, today } = useLibrary();
+  const thisYear = today.getFullYear();
   const years = useMemo(
-    () => availableYears(readings).filter((y) => readings.some((r) => r.status === 'lido' && readingYear(r) === y)),
-    [readings]
+    () => availableYears(readings.filter(r => r.status === 'lido'), thisYear),
+    [readings, thisYear]
   );
-  const [period, setPeriod] = useState<Period>(() => {
-    const now = readings.filter((r) => r.status === 'lido' && readingYear(r) === thisYear).length;
-    return now >= 3 ? thisYear : 'all';
-  });
+  const [selected, setSelected] = useState<Period | null>(null);
+  const period = selected ?? thisYear;
   const [active, setActive] = useState<AxisKey | null>(null);
 
-  const p = useMemo(() => readerProfile(period, books, readings), [period, books, readings]);
-  const all = useMemo(() => readerProfile('all', books, readings), [books, readings]);
+  const p = useMemo(() => readerProfile(period, books, readings, today), [period, books, readings, today]);
+  const all = useMemo(() => readerProfile('all', books, readings, today), [books, readings, today]);
   const periodOptions = (['all', ...years, ...(all.legacy ? ['legado'] : [])] as Period[]).map((value) => ({
     value,
     label: value === 'all' ? 'Geral' : value === 'legado' ? 'Legado' : String(value)
   }));
-  const prev = useMemo(() => (typeof period === 'number' ? readerProfile(period - 1, books, readings) : null), [period, books, readings]);
+  const prev = useMemo(() => (typeof period === 'number' ? readerProfile(period - 1, books, readings) : null), [period, books, readings, today]);
   const compare = typeof period === 'number' && all.books >= 3 ? all : null;
   const periodLabel = period === 'all' ? 'Geral' : period === 'legado' ? 'Legado' : String(period);
   const isLegacy = period === 'legado';
-
-  if (!all.books) {
-    return <Empty>Quando houver leituras terminadas, o perfil de leitor aparece aqui. Na aba Estante, você já pode acompanhar as movimentações dos livros.</Empty>;
-  }
 
   const delta = (now: number, before: number | undefined, unit = '') => {
     if (!prev || !prev.books || before == null) return null;
@@ -202,7 +196,7 @@ export function ReaderProfile() {
 
   return (
     <div className="stack lg reader-profile">
-      <PeriodTags options={periodOptions} value={period} onChange={setPeriod} label="Período" />
+      <PeriodTags options={periodOptions} value={period} onChange={value => setSelected(value === thisYear ? null : value)} label="Período" />
 
       {period === 'all' && p.legacy > 0 && (
         <span className="tip">
@@ -217,7 +211,10 @@ export function ReaderProfile() {
       )}
 
       {!p.books ? (
-        <Empty>Nenhuma leitura terminada em {periodLabel}.</Empty>
+        <Empty>
+          {period === 'all' ? 'Quando houver leituras terminadas, o perfil de leitor aparece aqui.' : `Nenhuma leitura terminada em ${periodLabel}.`}
+          {!all.books && ' Na aba Estante, você já pode acompanhar as movimentações dos livros.'}
+        </Empty>
       ) : (
         <>
           <div className="reader-highlights">

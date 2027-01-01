@@ -28,6 +28,7 @@ function Album() {
     shelf_events,
     stamps = [],
     saveProfile,
+    today,
     passportUnavailable
   } = useLibrary();
   const [page, setPage] = useState<Page>('cover');
@@ -50,7 +51,7 @@ function Album() {
   const earned = new Map(stamps.map((s) => [s.id, s]));
   const { progress } = useMemo(
     () => evaluatePassport({ books, readings, quotes, shelf_events, profile }),
-    [books, readings, quotes, shelf_events, profile]
+    [books, readings, quotes, shelf_events, profile, today]
   );
 
   useEffect(() => {

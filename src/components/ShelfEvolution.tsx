@@ -73,8 +73,8 @@ function Breakdown({ stats, entries }: { stats: Stats; entries: boolean }) {
 }
 
 export function ShelfEvolution() {
-  const { books, readings, shelf_events: events, canEdit, base } = useLibrary();
-  const today = eventMonth(new Date().toISOString());
+  const { books, readings, shelf_events: events, canEdit, base, today: now } = useLibrary();
+  const today = eventMonth(now.toISOString());
   const year = Number(today.slice(0, 4));
   const years = useMemo(() => {
     const values = new Set([year]);
@@ -88,7 +88,8 @@ export function ShelfEvolution() {
     }
     return [...values].sort((a, b) => b - a);
   }, [events, readings, today, year]);
-  const [filter, setFilter] = useState(String(year));
+  const [selected, setFilter] = useState<string | null>(null);
+  const filter = selected ?? String(year);
   const period = filter === 'all' ? 'all' : Number(filter);
   const stats = useMemo(() => shelfStats(events, period, today, books, readings), [events, period, today, books, readings]);
   const { counts, incoming, outgoing, net, balance, hasHistory } = stats;
@@ -108,7 +109,7 @@ export function ShelfEvolution() {
     net < 0 ? 'Fase de desapego' : 'Estante em equilíbrio';
   return (
     <div className="collection-profile stack">
-      <ChipGroup scroll label="Período da estante" value={filter} onChange={setFilter}
+      <ChipGroup scroll label="Período da estante" value={filter} onChange={value => setFilter(value === String(year) ? null : value)}
         options={[{ label: 'Geral', value: 'all' }, ...years.map(y => ({ label: String(y), value: String(y) }))]} />
       <section className="card collection-hero">
         <div className="collection-intro">

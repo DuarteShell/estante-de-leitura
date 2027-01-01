@@ -86,8 +86,8 @@ export function yearStats(year: number, books: Book[], readings: Reading[]): Yea
   };
 }
 
-export function availableYears(readings: Reading[]): number[] {
-  const set = new Set<number>([new Date().getFullYear()]);
+export function availableYears(readings: Reading[], currentYear = new Date().getFullYear()): number[] {
+  const set = new Set<number>([currentYear]);
   readings.forEach((r) => {
     const y = readingYear(r);
     if (y) set.add(y);

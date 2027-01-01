@@ -1,5 +1,5 @@
 import { evaluatePassport, newStamps } from '../lib/passport';
-import { type EntryOrigin, booksWithCurrentExits, isExit, markPreviousExits, migrateShelf, initialEntry, normalizePossession, restoreEvents, shelfVersion } from '../lib/shelfEvents';
+import { eventMonth, type EntryOrigin, booksWithCurrentExits, isExit, markPreviousExits, migrateShelf, initialEntry, normalizePossession, restoreEvents, shelfVersion } from '../lib/shelfEvents';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { backend, type PublicShelf } from '../lib/backend';
 import type { Book, BookStatus, LibraryData, Profile, Quote, Reading, ShelfEvent, Stamp } from '../lib/types';
@@ -12,6 +12,7 @@ type NewReading = Partial<Reading>;
 export type ViewStatus = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
 
 interface Ctx extends LibraryData {
+  today: Date;
   /** sessão */
   authReady: boolean;
   userId: string | null;
@@ -124,7 +125,38 @@ export const makeReading = (bookId: string, r: NewReading): Reading => ({
   ...r
 });
 
+// Leituras usam a data local e movimentações usam o mês de São Paulo.
+function useToday() {
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    let timer: number;
+    function refresh() {
+      const now = new Date();
+      setToday(previous => todayIso(previous) === todayIso(now)
+        && eventMonth(previous.toISOString()) === eventMonth(now.toISOString()) ? previous : now);
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      const nextHour = new Date(now);
+      nextHour.setUTCMinutes(60, 0, 0);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refresh, Math.min(+midnight, +nextHour) - now.getTime());
+    }
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('pageshow', refresh);
+    };
+  }, []);
+  return today;
+}
+
 export function LibraryProvider({ children }: { children: ReactNode }) {
+  const today = useToday();
   const empty: LibraryData = { profile: null, books: [], readings: [], quotes: [], shelf_events: [], shelf_baseline_version: shelfVersion };
   const [data, setData] = useState<LibraryData>(empty);
   const [authReady, setAuthReady] = useState(false);
@@ -261,7 +293,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [canEdit,userId,data,viewing,notify,load]);
+  }, [canEdit,userId,data,viewing,notify,load,today]);
 
   // mantém a cópia local da própria estante em dia
   useEffect(() => {
@@ -347,7 +379,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   );
 
   const api = useMemo<
-    Omit<Ctx, keyof LibraryData | 'authReady' | 'me' | 'myBase' | 'viewing' | 'status' | 'base' | 'view' | 'error' | 'canEdit' | 'userId' | 'stampNotice' | 'toast' | 'displayName' | 'siteTitle'>
+    Omit<Ctx, keyof LibraryData | 'today' | 'authReady' | 'me' | 'myBase' | 'viewing' | 'status' | 'base' | 'view' | 'error' | 'canEdit' | 'userId' | 'stampNotice' | 'toast' | 'displayName' | 'siteTitle'>
   >(
     () => ({
       mode: backend.mode,
@@ -452,7 +484,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           const patch: Partial<Reading> = {
             ...r,
             status,
-            finished_at: r.finished_at ?? todayIso(),
+            finished_at: r.year ? null : r.finished_at ?? todayIso(),
             pages_read: r.pages_read ?? (status === 'lido' ? book?.pages ?? null : book?.current_page ?? null)
           };
           let readings: Reading[];
@@ -540,6 +572,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const books = useMemo(() => booksWithCurrentExits(data.books, data.shelf_events), [data.books, data.shelf_events]);
   const value: Ctx = {
+    today,
     ...data,
     books,
     ...api,

@@ -20,8 +20,7 @@ function Progress({ percent }: { percent: number }) {
 }
 
 export default function Goals() {
-  const { profile, readings, books, base, canEdit, saveProfile, notify } = useLibrary();
-  const now = new Date();
+  const { profile, readings, books, base, canEdit, saveProfile, notify, today: now } = useLibrary();
   const current = now.getFullYear();
   const goals = goalsByYear(profile, current);
   const target = goals[current];

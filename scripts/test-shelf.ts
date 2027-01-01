@@ -5,7 +5,7 @@ import { test, beforeEach } from 'node:test';
 import { appendQueueDate, queueChanges, readingQueue } from '../src/lib/readingQueue';
 import { LocalBackend, LOCAL_USERNAME } from '../src/lib/backend';
 import { booksWithCurrentExits, canReadNext, isOwned, matchesShelfFilter, isArchived, baseline, eventTimestamp, initialEntry, eventMonth, markPreviousExits, newEvent, normalizePossession, possession, restoreEvents, shelfStats } from '../src/lib/shelfEvents';
-import { readerProfile, shelfInsights, yearStats } from '../src/lib/stats';
+import { availableYears, readerProfile, shelfInsights, yearStats } from '../src/lib/stats';
 import type { Book, Reading } from '../src/lib/types';
 
 const book: Book = {
@@ -164,7 +164,7 @@ test('saldo geral parte do legado sem atribuir entradas ao ano atual', () => {
 });
 
 const finished = (id: string, date: string | null): Reading => ({
-  id: crypto.randomUUID(), book_id: id, status: 'lido', finished_at: date, year: 2026,
+  id: crypto.randomUUID(), book_id: id, status: 'lido', finished_at: date, year: date ? null : 2026,
   started_at: null, rating: null, review: null, format: null, pages_read: null, created_at: book.created_at
 });
 
@@ -490,4 +490,16 @@ test('recordes distinguem duração, ritmo médio e mês com mais conclusões', 
   assert.equal(legacy.bestPace, null);
   assert.equal(legacy.bestMonth, null);
   assert.equal(readerProfile(2026, books, readings.slice(2, 3)).records.bestMonth, null);
+});
+
+test('perfil inclui o ano novo antes da primeira conclusão e separa o histórico', () => {
+  const now = new Date(2027, 0, 1);
+  const previous = finished(book.id, '2026-12-31');
+  assert.deepEqual(availableYears([], now.getFullYear()), [2027]);
+  assert.deepEqual(availableYears([previous], now.getFullYear()), [2027, 2026]);
+  assert.equal(readerProfile(2027, [book], [previous], now).books, 0);
+  const readings = [previous, { ...finished(book.id, '2027-01-01'), started_at: '2026-12-31' }];
+  assert.equal(readerProfile(2027, [book], readings, now).books, 1);
+  assert.equal(readerProfile(2026, [book], readings, now).books, 1);
+  assert.equal(readerProfile('all', [book], readings, now).books, 2);
 });

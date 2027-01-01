@@ -303,10 +303,11 @@ function StatCard({ icon, value, label, bg, fg }: { icon: IconName; value: strin
 }
 
 export default function Home() {
-  const { books, readings, profile, canEdit, displayName, siteTitle, base } = useLibrary();
-  const years = useMemo(() => availableYears(readings), [readings]);
-  const thisYear = new Date().getFullYear();
-  const [year, setYear] = useState(thisYear);
+  const { books, readings, profile, canEdit, displayName, siteTitle, base, today } = useLibrary();
+  const thisYear = today.getFullYear();
+  const years = useMemo(() => availableYears(readings, thisYear), [readings, thisYear]);
+  const [selectedYear, setYear] = useState<number | null>(null);
+  const year = selectedYear ?? thisYear;
   const s = useMemo(() => yearStats(year, books, readings), [year, books, readings]);
   const reading = books.filter((b) => !isArchived(b) && b.status === 'lendo');
   const totals = useMemo(() => {
@@ -318,18 +319,18 @@ export default function Home() {
     return result;
   }, [books]);
   const shelfPct = useMemo(() => shelfProgress(books), [books]);
-  const insights = useMemo(() => shelfInsights(books, readings), [books, readings]);
+  const insights = useMemo(() => shelfInsights(books, readings, today), [books, readings, today]);
   const fromShelf = shelfPct.notStarted + shelfPct.abandoned > 0;
   const picks = fromShelf ? insights.suggestions : insights.wishSuggestions;
   const goal = goalsByYear(profile, thisYear)[thisYear];
-  const goalInfo = goal && year === thisYear ? goalProgress(goal, s.books, new Date()) : null;
+  const goalInfo = goal && year === thisYear ? goalProgress(goal, s.books, today) : null;
   const maxMonth = Math.max(1, ...s.months);
   const activeMonths = s.months.filter((n) => n > 0).length;
   const bestMonth = s.months.indexOf(Math.max(...s.months));
-  const monthsSoFar = year === thisYear ? new Date().getMonth() + 1 : 12;
+  const monthsSoFar = year === thisYear ? today.getMonth() + 1 : 12;
   const genreTotal = s.genres.reduce((a, g) => a + g.n, 0);
   const topGenres = s.genres.slice(0, GENRE_COLORS.length);
-  const dateLabel = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const dateLabel = today.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <div className="page">
@@ -471,7 +472,7 @@ export default function Home() {
               </div>
               <label className="row small year-pick" style={{ gap: 6 }}>
                 <span className="muted">Ano</span>
-                <select className="select" style={{ width: 'auto', minHeight: 40, padding: '6px 10px' }} value={year} onChange={(e) => setYear(Number(e.target.value))}>
+                <select className="select" style={{ width: 'auto', minHeight: 40, padding: '6px 10px' }} value={year} onChange={(e) => setYear(Number(e.target.value) === thisYear ? null : Number(e.target.value))}>
                   {years.map((y) => (
                     <option key={y} value={y}>
                       {y}
@@ -589,7 +590,7 @@ export default function Home() {
                   {s.months.map((n, i) => (
                     <div className="bar" key={i}>
                       {n > 0 && <span style={{ fontSize: 10 }}>{n}</span>}
-                      <i className={n === 0 ? 'zero' : year === thisYear && i === new Date().getMonth() ? 'now' : ''} style={{ height: `calc((100% - 40px) * ${n / maxMonth})` }} />
+                      <i className={n === 0 ? 'zero' : year === thisYear && i === today.getMonth() ? 'now' : ''} style={{ height: `calc((100% - 40px) * ${n / maxMonth})` }} />
                       <span>{MONTH_INITIALS[i]}</span>
                     </div>
                   ))}
