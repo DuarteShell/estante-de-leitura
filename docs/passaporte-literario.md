@@ -30,7 +30,7 @@ O passaporte deve dar a mesma vontade de folhear que um diário cheio de adesivo
 | Perfil público | Exibir automaticamente os três últimos selos conquistados se a estante for pública. |
 | Estante e Metas | Manter a interface atual. As ações dessas telas podem desbloquear selos. |
 
-Manter a navegação principal como está. No primeiro acesso, mostrar a capa com a ação **Abrir passaporte**. Nas próximas visitas, permitir continuar da última coleção e voltar à capa pelo índice.
+Manter a navegação principal como está. Abrir diretamente na identificação, com o índice ao lado no computador. Nas próximas visitas, permitir continuar da última coleção. A opção **Configurações** permite trocar a cor da capa e voltar à página em que a pessoa estava.
 
 ### Capa e identificação
 

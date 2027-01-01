@@ -162,6 +162,16 @@
   margin: 16px 0;
   flex-wrap: wrap;
 }
+.passport .passport-settings {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 420px) {
+  .passport nav:has(button:nth-child(3)) .passport-settings span {
+    display: none;
+  }
+}
 .passport .spread {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -324,9 +334,6 @@
   }
   .passport .actions {
     justify-content: center;
-  }
-  .passport .start .recent {
-    display: none;
   }
   .passport .spread {
     border-width: 5px;

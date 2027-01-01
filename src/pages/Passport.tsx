@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import { Icon } from '../components/Icon';
 import { artUrl, stampsById } from '../components/PassportHighlights';
 import { coverColors, evaluatePassport, validCover } from '../lib/passport';
 import catalog from '../lib/passportCatalog.json';
@@ -9,7 +10,7 @@ import '../styles/passport.css';
 const cat = import.meta.env.BASE_URL + 'passaporte/gato.svg';
 const number = (n: number) => String(n).padStart(2, '0');
 const query = '(max-width:760px)';
-type Page = number | 'cover' | 'profile' | 'index';
+type Page = number | 'profile' | 'index';
 
 export default function Passport() {
   const lib = useLibrary();
@@ -31,7 +32,8 @@ function Album() {
     today,
     passportUnavailable
   } = useLibrary();
-  const [page, setPage] = useState<Page>('cover');
+  const [page, setPage] = useState<Page>('profile');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [group, setGroup] = useState(0);
   const [mobile, setMobile] = useState(() => matchMedia(query).matches);
   const [saving, setSaving] = useState(false);
@@ -63,7 +65,7 @@ function Album() {
   useEffect(() => {
     main.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }, [page]);
+  }, [page, settingsOpen]);
   useEffect(() => {
     if (selected) dialog.current?.showModal();
   }, [selected]);
@@ -115,7 +117,7 @@ function Album() {
   ) : (
     <p>Seu primeiro selo pode começar com uma frase que você queira guardar.</p>
   );
-  const start = (
+  const settings = (
     <div className="start">
       <div id="book">
         <div className="binding">
@@ -132,11 +134,11 @@ function Album() {
         </div>
       </div>
       <div>
-        <small>Estante de Leitura</small>
+        <small>Configurações do passaporte</small>
         <h1>
           Minha <i>capa</i>
         </h1>
-        <p>Escolha uma cor para o seu passaporte. Você pode trocar quando quiser.</p>
+        <p>Escolha a cor da capa. A alteração é salva automaticamente.</p>
         <div className="colors" role="group" aria-label="Cor da capa">
           {Object.entries(coverColors).map(([name, tone]) => (
             <button
@@ -154,12 +156,10 @@ function Album() {
           ))}
         </div>
         <div className="actions">
-          <button className="primary" onClick={() => go('profile')}>
-            Abrir passaporte →
+          <button className="primary" onClick={() => setSettingsOpen(false)}>
+            ← Voltar ao passaporte
           </button>
-          {catalog[last - 1] && <button onClick={() => go(last)}>Continuar na coleção {number(last)}</button>}
         </div>
-        {recent}
       </div>
     </div>
   );
@@ -178,8 +178,8 @@ function Album() {
       <progress aria-label="Selos conquistados" max={stampsById.size} value={stamps.length} />
       <small>Últimas conquistas</small>
       {recent}
-      <button className="primary" onClick={() => go(1)}>
-        Ver primeira coleção →
+      <button className="primary" onClick={() => go(catalog[last - 1] ? last : 1)}>
+        {catalog[last - 1] ? `Continuar na coleção ${number(last)} →` : 'Ver primeira coleção →'}
       </button>
     </article>
   );
@@ -277,7 +277,7 @@ function Album() {
         onTouchEnd={(e) => {
           const from = touch.current;
           touch.current = undefined;
-          if (!mobile || !from || typeof page !== 'number') return;
+          if (settingsOpen || !mobile || !from || typeof page !== 'number') return;
           const dx = e.changedTouches[0].clientX - from.clientX;
           if (Math.abs(dx) > 65 && Math.abs(dx) > 2 * Math.abs(e.changedTouches[0].clientY - from.clientY)) {
             if (catalog[page - 1].groups && (dx < 0 ? group === 0 : group === 1)) setGroup(1 - group);
@@ -290,12 +290,15 @@ function Album() {
             Não foi possível carregar o passaporte. Confira a conexão e se o banco recebeu a atualização de
             supabase/schema.sql.
           </p>
-        ) : page === 'cover' ? (
-          start
+        ) : settingsOpen ? (
+          settings
         ) : (
           <>
             <nav aria-label="Passaporte">
-              <button onClick={() => go('cover')}>‹ Capa</button>
+              <button className="passport-settings" onClick={() => setSettingsOpen(true)} aria-label="Configurações do passaporte">
+                <Icon name="settings" size={17} />
+                <span>Configurações</span>
+              </button>
               {(typeof page === 'number' || (mobile && page === 'profile')) && (
                 <button onClick={() => go('index')}>Índice</button>
               )}
