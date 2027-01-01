@@ -1,3 +1,4 @@
+import { habitYear, loadReadingDays, pendingDays, updatePendingDays, validReadingDays } from '../src/lib/habits';
 import { goalsByYear, goalProgress } from '../src/lib/goals';
 import { seriesRating } from '../src/lib/util';
 import { strict as assert } from 'node:assert';
@@ -511,4 +512,61 @@ test('o total de sagas em aberto inclui as que ficam fora das três exibidas', (
   const completed = { ...open[0], id: 'final', series_index: 2 };
   const unstarted: Book = { ...open[1], id: 'nova', series: 'Nova', status: 'nao_lido' };
   assert.equal(shelfInsights([...open, completed, unstarted], []).openSeries.length, 5);
+});
+
+test('hábitos começam em 1º de janeiro de 2027', async () => {
+  const dates = ['2026-12-31', '2027-01-01', '2027-01-02'];
+  assert.deepEqual(validReadingDays(dates, '2027-01-01'), ['2027-01-01']);
+  assert.equal(habitYear(2026, dates, '2027-01-01').total, 0);
+  assert.equal(habitYear(2027, dates, '2027-01-01').best, 1);
+  await backend.addReadingDays('local', dates.slice(0, 2));
+  assert.deepEqual((await read()).reading_days, ['2027-01-01']);
+});
+
+test('hábitos contam dias únicos, inclusive em fevereiro bissexto e na mudança de mês', () => {
+  const days = ['2027-12-31', '2028-02-28', '2028-02-29', '2028-03-01', '2028-03-01', '2028-03-03', '2028-03-04'];
+  const year = habitYear(2028, days, '2028-03-03');
+  assert.equal(year.length, 366);
+  assert.equal(year.total, 4);
+  assert.equal(year.best, 3);
+  assert.equal(year.months[1].count, 2);
+  assert.equal(year.months[2].count, 2);
+  assert.equal(year.months[2].offset, 3);
+  const previous = habitYear(2027, days, '2028-03-03');
+  assert.equal(previous.length, 365);
+  assert.equal(previous.total, 1);
+});
+
+test('hábitos restauram datas válidas sem duplicar registros e permitem desmarcar', async () => {
+  const days = validReadingDays(['2028-02-29', '2028-02-29', '2027-02-29', '2028-04-31', '2029-01-01', null], '2028-12-31');
+  assert.deepEqual(days, ['2028-02-29']);
+  assert.deepEqual(validReadingDays(undefined), []);
+  await backend.addReadingDays('local', ['2028-01-01', '2028-02-29']);
+  await backend.addReadingDays('local', days);
+  assert.deepEqual((await read()).reading_days, ['2028-01-01', '2028-02-29']);
+  await backend.removeReadingDay('local', '2028-02-29');
+  assert.deepEqual((await read()).reading_days, ['2028-01-01']);
+});
+
+test('calendário sem tabela guarda por conta e sincroniza só as datas ausentes', async () => {
+  const storage = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => storage.get(key),
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key)
+  } });
+  const missing = async () => { throw { code: 'PGRST205' }; };
+  const upload = async (dates: string[]) => { assert.deepEqual(dates, ['2027-02-03']); };
+  updatePendingDays('a', ['2027-02-01', '2027-02-02', '2027-02-03'], true);
+  updatePendingDays('a', ['2027-02-02'], false);
+  assert.deepEqual(await loadReadingDays('b', missing, upload), { habitsLocal: true, reading_days: [] });
+  const dates = ['2027-02-01', '2027-02-03'];
+  assert.deepEqual(await loadReadingDays('a', missing, upload), { habitsLocal: true, reading_days: dates });
+  const remote = async () => [{ id: '2026-12-31' }, { id: '2027-02-01' }];
+  const failure = async () => { throw new Error('sem rede'); };
+  await assert.rejects(loadReadingDays('a', failure, upload), /sem rede/);
+  await assert.rejects(loadReadingDays('a', remote, failure), /sem rede/);
+  assert.deepEqual(pendingDays('a'), dates);
+  assert.deepEqual(await loadReadingDays('a', remote, upload), { reading_days: dates });
+  assert.deepEqual(pendingDays('a'), []);
 });

@@ -1,3 +1,4 @@
+import { loadReadingDays, validReadingDays } from './habits';
 import { newStamps } from './passport';
 import { booksWithCurrentExits, currentShelfEvents, changePossession, migrateShelf, newEvent, possession, shelfVersion } from './shelfEvents';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -161,6 +162,7 @@ class SupabaseBackend implements Backend {
       let q = this.sb.from(table).select('*', {count: rows.length ? undefined : 'exact'}).eq('user_id',owner).order('id').limit(500);
       if (rows.length) q = q.gt('id',rows[rows.length-1].id);
       const response = await q;
+      if (table === 'reading_days' && response.error) throw response.error;
       const part = this.check(response) as T[];
       rows.push(...part);
       total ??= response.count;
@@ -178,15 +180,15 @@ class SupabaseBackend implements Backend {
       this.eventsFor(profile.id),
       this.sb.rpc('read_passport', { owner_id: profile.id }),
       this.currentUserId().then(id => id === profile.id
-        ? this.ownerRows<{ id: string }>('reading_days', id).catch(() => null)
-        : undefined)
+        ? loadReadingDays(id, () => this.ownerRows('reading_days', id), days => this.addReadingDays(id, days))
+            .catch(() => ({ habitsUnavailable: true }))
+        : {})
     ]);
     return {
       profile,
       stamps: (passport.data ?? []) as Stamp[],
       passportUnavailable: !!passport.error,
-      reading_days: days?.map(row => row.id),
-      habitsUnavailable: days === null,
+      ...days,
       books: b.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map((x) => ({
         ...x,
         series_index: x.series_index == null ? null : Number(x.series_index),
@@ -200,7 +202,7 @@ class SupabaseBackend implements Backend {
   }
 
   async addReadingDays(owner: string, days: string[]) {
-    await this.chunked(days.map(id => ({ user_id: owner, id })), part =>
+    await this.chunked(validReadingDays(days, '9999-12-31').map(id => ({ user_id: owner, id })), part =>
       this.sb.from('reading_days').upsert(part, { onConflict: 'user_id,id', ignoreDuplicates: true }));
   }
   async removeReadingDay(owner: string, day: string) {
@@ -392,14 +394,17 @@ export class LocalBackend implements Backend {
   async changePin() {}
   async signOut() {}
   async addReadingDays(_owner: string, days: string[]) {
-    return this.mutate(d => { d.reading_days = [...new Set([...(d.reading_days ?? []), ...days])]; });
+    return this.mutate(d => { d.reading_days = [...new Set([...(d.reading_days ?? []), ...validReadingDays(days, '9999-12-31')])]; });
   }
   async removeReadingDay(_owner: string, day: string) {
     return this.mutate(d => { d.reading_days = d.reading_days?.filter(id => id !== day); });
   }
 
   async loadLibrary(username: string) {
-    return username === LOCAL_USERNAME ? this.read() : null;
+    if (username !== LOCAL_USERNAME) return null;
+    const data = this.read();
+    if (data.reading_days) data.reading_days = validReadingDays(data.reading_days, '9999-12-31');
+    return data;
   }
   async listPublic() {
     return [];

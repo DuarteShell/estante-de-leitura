@@ -125,6 +125,7 @@ export interface Stamp {
 export interface LibraryData {
   reading_days?: string[];
   habitsUnavailable?: boolean;
+  habitsLocal?: boolean;
   stamps?: Stamp[];
   passportUnavailable?: boolean;
   profile: Profile | null;

@@ -1,3 +1,4 @@
+import { validReadingDays } from './habits';
 import Papa from 'papaparse';
 import type { Book, LibraryData, Quote, Reading, ShelfEvent } from './types';
 import { FORMAT_SHORT, STATUS_LABEL } from './types';
@@ -22,7 +23,7 @@ export function exportJson(d: LibraryData) {
     version: 1,
     exported_at: new Date().toISOString(),
     profile: d.profile,
-    reading_days: d.reading_days,
+    reading_days: d.reading_days && validReadingDays(d.reading_days),
     stamps: d.stamps,
     books: d.books.map(({ user_id: _u, ...b }) => b),
     readings: d.readings.map(({ user_id: _u, ...r }) => r),

@@ -1,4 +1,4 @@
-import { validReadingDays } from '../lib/habits';
+import { updatePendingDays, validReadingDays } from '../lib/habits';
 import { evaluatePassport, newStamps } from '../lib/passport';
 import { eventMonth, type EntryOrigin, booksWithCurrentExits, isExit, markPreviousExits, migrateShelf, initialEntry, normalizePossession, restoreEvents, shelfVersion } from '../lib/shelfEvents';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -409,7 +409,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           const owner = userIdRef.current;
           if (!owner || dataRef.current.profile?.id !== owner || !validReadingDays([day]).length)
             throw new Error('Não foi possível alterar este dia.');
-          if (read) await backend.addReadingDays(owner, [day]);
+          if (dataRef.current.habitsLocal) updatePendingDays(owner, [day], read);
+          else if (read) await backend.addReadingDays(owner, [day]);
           else await backend.removeReadingDay(owner, day);
           patchState(d => {
             if (d.profile?.id !== owner) return d;
@@ -557,7 +558,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           const current = dataRef.current;
           const restoredDays = validReadingDays(days);
           if (restoredDays.length && current.habitsUnavailable)
-            throw new Error('Atualize o banco com supabase/schema.sql antes de restaurar o calendário.');
+            throw new Error('Recarregue o calendário antes de restaurar as marcações.');
           let addedEvents: ShelfEvent[];
           if (shelfEvents !== undefined) {
             addedEvents = restoreEvents([...current.books, ...books], current.shelf_events, markPreviousExits(books, shelfEvents));
@@ -567,7 +568,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           }
           if (readings.length) await backend.insertReadings(readings);
           if (quotes.length) await backend.insertQuotes(quotes);
-          if (restoredDays.length && current.profile) await backend.addReadingDays(current.profile.id, restoredDays);
+          if (restoredDays.length && current.profile) {
+            if (current.habitsLocal) updatePendingDays(current.profile.id, restoredDays, true);
+            else await backend.addReadingDays(current.profile.id, restoredDays);
+          }
           const missing = newStamps(current.stamps ?? [], Array.isArray(restored) ? restored : [], [...current.books,...books]);
           if (missing.length && current.profile) await backend.saveStamps(current.profile.id,missing);
           patchState((d) => ({

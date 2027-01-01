@@ -1,0 +1,93 @@
+.habits .page-head { flex-wrap: wrap; }
+.habits .page-head a { width: fit-content; gap: 3px; margin-bottom: 8px; text-decoration: none; }
+.habit-year, .habit-key { display: flex; align-items: center; gap: 8px; }
+.habit-year {
+  background: var(--paper);
+  border: 1px solid var(--line-2);
+  border-radius: 30px;
+  font-size: 17px;
+}
+.habit-year button, .habit-days button, .habit-key button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  font-weight: 700;
+}
+.habit-year button { width: 42px; height: 42px; }
+.habit-year button:disabled { opacity: .35; cursor: default; }
+.habit-summary {
+  display: grid;
+  grid-template-columns: auto 1.4fr 1fr auto;
+  align-items: center;
+  gap: clamp(16px, 3vw, 36px);
+  padding: 24px;
+  background: linear-gradient(110deg, var(--sage-l), var(--paper));
+}
+.habit-total, .habit-summary strong {
+  font: 600 30px/1.3 var(--serif);
+  color: var(--moss-d);
+}
+.habit-total { font-size: 42px; }
+.habit-total span { font: 700 16px var(--sans); color: var(--ink-2); }
+.habit-summary progress {
+  display: block;
+  appearance: none;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  width: 100%;
+  height: 7px;
+  background: var(--line-2);
+}
+.habit-summary progress::-webkit-progress-bar { background: var(--line-2); }
+.habit-summary progress::-webkit-progress-value { background: var(--moss); }
+.habit-summary progress::-moz-progress-bar { background: var(--moss); }
+.habit-key i { width: 14px; height: 14px; border-radius: 50%; background: var(--moss); }
+.habit-key button { display: flex; gap: 7px; padding: 6px; margin-left: 6px; }
+.habit-key button::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--wood-l);
+  border-radius: 50%;
+}
+.habit-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 254px), 1fr));
+  gap: 16px;
+}
+.habit-month h2 { font-size: 21px; text-transform: capitalize; }
+.habit-month .small { font-weight: 700; color: var(--moss); }
+.habit-days {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px 2px;
+  justify-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.habit-days span { font-size: 11px; font-weight: 800; color: var(--bark); padding-bottom: 4px; }
+.habit-days button {
+  width: min(100%, 40px);
+  aspect-ratio: 1;
+  background: var(--cream);
+  font-size: 13px;
+  scroll-margin: 140px;
+}
+.habit-days button:disabled { color: var(--ink-2); background: transparent; opacity: .55; cursor: default; }
+.habit-days button[aria-pressed=true] { background: var(--moss); color: white; }
+.habit-days button[aria-current] { box-shadow: inset 0 0 0 2px var(--wood-l), inset 0 0 0 3px var(--paper); }
+@media (hover:hover) {
+  .habit-year button:enabled:hover, .habit-days button:enabled:hover { background: var(--sage-l); color: var(--ink); }
+}
+@media (max-width: 760px), (min-width: 900px) and (max-width: 1080px) {
+  .habit-summary { grid-template-columns: 1fr 1fr; padding: 18px; }
+  .habit-summary > svg { display: none; }
+  .habit-summary .btn { grid-column: 1 / -1; }
+  .habit-summary > div { align-self: start; }
+  .habit-summary .eyebrow { font-size: 10px; }
+  .habit-summary strong { font-size: 24px; }
+}

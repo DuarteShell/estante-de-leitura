@@ -5,6 +5,7 @@ Portfólio e planner de leitura com estética aconchegante: estante virtual de m
 - **Cada pessoa tem a sua estante.** O cadastro pede só nome, **@usuário** e um **PIN de 6 dígitos** (sem e-mail). Cada estante tem um link próprio (`…/#/u/seu_usuario`), começa pública e pode virar privada. Só a dona ou o dono edita.
 - **Celular e computador.** Layout responsivo e instalável como app (PWA): no celular, use "Adicionar à tela inicial".
 - **Código de barras.** A câmera lê o ISBN e busca título, autor, capa, páginas e gênero (BrasilAPI → Google Books → Open Library).
+- **Hábitos de leitura.** O calendário começa em 1º de janeiro de 2027. No Início, abra o calendário privado e toque em “Li hoje” ou em uma data anterior. Cada dia conta uma vez. O backup JSON preserva as marcações. Em instalações existentes, execute `supabase/reading_days.sql` no SQL Editor do Supabase. Até a tabela estar disponível, os dias ficam neste navegador. Use “Tentar sincronizar” no mesmo navegador após a atualização.
 - **Leituras legado.** Marque um livro como "lido" sem data, nota nem formato. Ele conta na estante, mas fica fora das estatísticas por ano até você registrar os detalhes.
 - **Importação.** Notion, Goodreads, StoryGraph ou qualquer CSV (Skoob, Skeelo, Sheets, Excel), com mapeamento de colunas. Também exporta um backup `.json` e uma planilha `.csv`.
 
