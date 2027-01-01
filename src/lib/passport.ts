@@ -96,7 +96,8 @@ export function evaluatePassport(
       }
     }
     matching.sort((a, b) => (a.date || 'z').localeCompare(b.date || 'z'));
-    for (const [offset, threshold] of [1, 10, 25, 50].entries()) {
+    const targets = kind === 'purchased' ? [1, 10, 25, 50] : [1, 5, 10, 25];
+    for (const [offset, threshold] of targets.entries()) {
       const event = matching[threshold - 1];
       check(stampIds[offset], matching.length, threshold, event && { ...event, date: event.date?.slice(0, 4) });
     }
@@ -170,7 +171,6 @@ export function evaluatePassport(
       if (index === 1) check(41, 1, 1, event);
       if (seen.size >= 2) check(42, 1, 1, event);
       if (seen.size >= 5) check(45, 1, 1, event);
-      if (seen.size >= 10) check(46, 1, 1, event);
       const total = volumes.get(key);
       if (
         total &&
@@ -182,6 +182,7 @@ export function evaluatePassport(
         complete.add(key);
         if (total === 3) check(43, 1, 1, event);
         milestones(47, [3, 5], complete.size, event);
+        check(46, complete.size, 10, event);
         check(44, 1, 1, event);
       }
     }
@@ -258,14 +259,16 @@ export function evaluatePassport(
       check(72, months.size, 12, event);
     });
   }
-  // Para metas de uma mesma saga, autor ou livro, mostrar o melhor progresso.
+  // Progresso das metas ainda não alcançadas, inclusive antes da primeira saga completa.
   const bestSeries = [...series.values()].reduce((best, s) => Math.max(best, s.size), 0);
   const bestAuthor = [...authors.values()].reduce((best, s) => Math.max(best, s.size), 0);
   const bestReads = [...history.values()].reduce((best, s) => Math.max(best, s.length), 0);
   for (const [id, count, target] of [
     [42, bestSeries, 2],
     [45, bestSeries, 5],
-    [46, bestSeries, 10],
+    [47, complete.size, 3],
+    [48, complete.size, 5],
+    [46, complete.size, 10],
     [64, bestReads, 2],
     [75, bestReads, 3],
     [76, bestAuthor, 5]

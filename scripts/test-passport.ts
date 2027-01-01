@@ -155,8 +155,8 @@ test('Minha estante conta posse atual, compras explícitas e saídas sem duplica
   const shelf_events = [sold, sold, newEvent(books[3], 'gift', date), newEvent(books[4], 'added', date)];
   const initial = evaluatePassport({ books, readings: [], quotes: [], profile, shelf_events });
   assert.equal(initial.progress.get(81), '9 de 10');
-  assert.equal(initial.progress.get(88), '1 de 10');
-  assert.equal(initial.progress.get(86), '1 de 10');
+  assert.equal(initial.progress.get(88), '1 de 5');
+  assert.equal(initial.progress.get(86), '1 de 5');
   assert.deepEqual(
     ids(initial.stamps).filter((n) => n > 80),
     [87, 85]
@@ -183,15 +183,49 @@ test('Acervo tem quatro selos independentes aos 10, 100, 200 e 500 livros', () =
   }
 });
 
-test('Compras, doações e vendas têm marcos independentes em 1, 10, 25 e 50', () => {
+test('Compras mantêm seus marcos e doações e vendas contam separadamente em 1, 5, 10 e 25', () => {
   const books = Array.from({ length: 50 }, (_, i) => book(i, { owned: true, status: 'nao_lido' }));
   for (const [kind, group] of [['purchased', [83, 90, 84, 94]], ['donated', [85, 86, 91, 95]], ['sold', [87, 88, 92, 96]]] as const) {
     const events = books.map(b => newEvent(b, kind, '2024-01-01T12:00:00Z'));
-    for (const [i, target] of [1, 10, 25, 50].entries()) {
+    const targets = kind === 'purchased' ? [1, 10, 25, 50] : [1, 5, 10, 25];
+    for (const [i, target] of targets.entries()) {
+      const rule = catalog.flatMap(c => c.stamps).find(row => Number(row[0]) === group[i])![2];
+      if (target > 1) assert.ok(rule.includes(String(target)));
       for (const n of [target - 1, target]) {
         const result = evaluatePassport({ profile, readings: [], quotes: [], books, shelf_events: events.slice(0, n) });
         assert.equal(ids(result.stamps).includes(group[i]), n === target);
       }
     }
   }
+});
+
+test('o selo 46 exige dez sagas completas e distintas, mesmo com releituras', () => {
+  const long = Array.from({ length: 10 }, (_, i) =>
+    book(i, { series: 'Longa', series_index: i + 1, series_total: 10 })
+  );
+  const books = [...long, book(10, { series: 'Curta', series_index: 1, series_total: 2 })];
+  const readings = [...books.map((_, i) => read(i)), read(9)];
+  const data = { profile, books, readings, quotes: [] };
+  const first = evaluatePassport(data);
+  assert.equal(first.progress.get(46), '1 de 10');
+  assert.ok(!ids(first.stamps).includes(46));
+  books.push(book(11, { series: 'Curta', series_index: 2, series_total: 2 }));
+  readings.push(read(11));
+  const second = evaluatePassport(data);
+  assert.equal(second.progress.get(46), '2 de 10');
+  assert.equal(second.progress.get(47), '2 de 3');
+  assert.equal(second.progress.get(48), '2 de 5');
+  for (let id = 12; id < 28; id++) {
+    books.push(book(id, { series: 'Dupla ' + Math.floor(id / 2), series_index: id % 2 + 1, series_total: 2 }));
+    readings.push(read(id));
+    if (id === 26) {
+      const before = evaluatePassport(data);
+      assert.equal(before.progress.get(46), '9 de 10');
+      assert.ok(!ids(before.stamps).includes(46));
+      assert.ok([44, 47, 48].every(n => ids(before.stamps).includes(n)));
+    }
+  }
+  const final = evaluatePassport(data);
+  assert.equal(final.stamps.find(s => s.id === 46)?.book_id, '27');
+  assert.ok(!ids(newStamps([{ id: 46 }], final.stamps, books)).includes(46));
 });

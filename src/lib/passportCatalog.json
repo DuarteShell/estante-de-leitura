@@ -349,13 +349,6 @@
         "Foi preciso um monte de pezinhos para chegar até aqui."
       ],
       [
-        "46",
-        "Sem despedidas",
-        "Ler 10 volumes da mesma saga",
-        "Dragão comprido",
-        "Essa história é comprida até para um dragão."
-      ],
-      [
         "47",
         "Viajante de reinos",
         "Completar 3 sagas",
@@ -368,6 +361,13 @@
         "Completar 5 sagas",
         "Coruja com um cajado",
         "Cinco reinos estão sob os cuidados da coruja."
+      ],
+      [
+        "46",
+        "Dragão dos dez reinos",
+        "Completar 10 sagas",
+        "Dragão comprido",
+        "O dragão acompanhou você até o fim de dez sagas."
       ]
     ]
   },
@@ -703,21 +703,21 @@
       [
         "86",
         "Histórias que circulam",
-        "Registrar 10 livros doados",
+        "Registrar 5 livros doados",
         "Caixa de doações com livros e corações",
-        "Dez livros ganharam uma nova casa."
+        "Cinco livros ganharam uma nova casa."
       ],
       [
         "91",
         "Clube da partilha",
-        "Registrar 25 livros doados",
+        "Registrar 10 livros doados",
         "Dois coelhos compartilhando um livro",
-        "Vinte e cinco histórias suas já foram fazer companhia a outros leitores."
+        "Dez histórias suas já foram fazer companhia a outros leitores."
       ],
       [
         "95",
         "Biblioteca da praça",
-        "Registrar 50 livros doados",
+        "Registrar 25 livros doados",
         "Passarinho sobre uma biblioteca comunitária",
         "Uma pequena biblioteca inteira ganhou asas."
       ],
@@ -731,23 +731,23 @@
       [
         "88",
         "Meu pequeno sebo",
-        "Registrar 10 livros vendidos",
+        "Registrar 5 livros vendidos",
         "Raposa atendendo em uma banca de livros",
-        "A raposinha já ajudou dez livros a encontrar novos leitores."
+        "A raposinha já ajudou cinco livros a encontrar novos leitores."
       ],
       [
         "92",
         "Balcão de histórias",
-        "Registrar 25 livros vendidos",
+        "Registrar 10 livros vendidos",
         "Ursinho no caixa de um sebo",
-        "Vinte e cinco livros passaram pelo balcão e seguiram viagem."
+        "Dez livros passaram pelo balcão e seguiram viagem."
       ],
       [
         "96",
         "Sebo da esquina",
-        "Registrar 50 livros vendidos",
+        "Registrar 25 livros vendidos",
         "Lontra com uma moeda e um livro",
-        "Cinquenta livros encontraram novos leitores no seu sebo."
+        "Vinte e cinco livros encontraram novos leitores no seu sebo."
       ]
     ]
   }

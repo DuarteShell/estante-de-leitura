@@ -214,9 +214,9 @@ Os números são identificadores da coleção. A pessoa pode conquistar os selos
 | 43 | A trilogia | Completar uma trilogia | Três cogumelos encantados |
 | 44 | Fim da jornada | Completar 1 saga | Castelinho nas nuvens |
 | 45 | Jornada longa | Ler 5 volumes da mesma saga | Lagartinha sobre uma pilha de livros |
-| 46 | Sem despedidas | Ler 10 volumes da mesma saga | Dragão comprido |
 | 47 | Viajante de reinos | Completar 3 sagas | Raposinha aventureira |
 | 48 | Guardião dos reinos | Completar 5 sagas | Coruja com um cajado |
+| 46 | Dragão dos dez reinos | Completar 10 sagas | Dragão comprido |
 
 ### 07 · De página em página
 
@@ -302,13 +302,13 @@ A tabela abaixo orienta a implementação. No álbum, os detalhes de cada segred
 | Nº | Selo | Como conquistar | Ilustração |
 |---|---|---|---|
 | 85 | De mãos em mãos | Registrar a primeira doação de livro | Ursinho oferecendo um livro com laço |
-| 86 | Histórias que circulam | Registrar 10 livros doados | Caixa de doações com livros e corações |
-| 91 | Clube da partilha | Registrar 25 livros doados | Dois coelhos compartilhando um livro |
-| 95 | Biblioteca da praça | Registrar 50 livros doados | Passarinho sobre uma biblioteca comunitária |
+| 86 | Histórias que circulam | Registrar 5 livros doados | Caixa de doações com livros e corações |
+| 91 | Clube da partilha | Registrar 10 livros doados | Dois coelhos compartilhando um livro |
+| 95 | Biblioteca da praça | Registrar 25 livros doados | Passarinho sobre uma biblioteca comunitária |
 | 87 | Primeira moedinha | Registrar a primeira venda de livro | Cofrinho de porquinho sobre dois livros |
-| 88 | Meu pequeno sebo | Registrar 10 livros vendidos | Raposa atendendo em uma banca de livros |
-| 92 | Balcão de histórias | Registrar 25 livros vendidos | Ursinho no caixa de um sebo |
-| 96 | Sebo da esquina | Registrar 50 livros vendidos | Lontra com uma moeda e um livro |
+| 88 | Meu pequeno sebo | Registrar 5 livros vendidos | Raposa atendendo em uma banca de livros |
+| 92 | Balcão de histórias | Registrar 10 livros vendidos | Ursinho no caixa de um sebo |
+| 96 | Sebo da esquina | Registrar 25 livros vendidos | Lontra com uma moeda e um livro |
 
 As duas novas coleções agrupam os selos por tema e por marco, preservando seus identificadores. No celular, cada tema ocupa uma página com quatro selos.
 
